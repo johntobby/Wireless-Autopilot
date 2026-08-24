@@ -1,0 +1,1325 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+
+# ============================================================
+# IMPORTS
+# ============================================================
+
+import pandas as pd
+import streamlit as st
+
+from app.ai.agent import WirelessAgent
+from app.analysis.breakpoint import find_breakpoint
+from app.analysis.predictive import analyze_trajectory
+from app.analysis.recovery import simulate_recovery
+from app.autopilot import run_autopilot
+from app.data.chaos import apply_chaos_scenario
+from app.data.timeline import build_timeline
+from app.demo import run_demo
+
+
+# ============================================================
+# PAGE CONFIG
+# ============================================================
+
+st.set_page_config(
+    page_title="Wireless Autopilot",
+    page_icon="📡",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
+# ============================================================
+# SESSION STATE
+# ============================================================
+
+DEFAULT_STATE = {
+    "chaos_active": False,
+    "chaos_scenario": "NORMAL",
+    "breakpoint_result": None,
+    "autopilot_result": None,
+    "recovery_result": None,
+    "full_agent_result": None,
+    "demo_result": None,
+    "previous_scenario_index": None,
+}
+
+for key, value in DEFAULT_STATE.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+
+# ============================================================
+# LOAD TELEMETRY
+# ============================================================
+
+try:
+    telemetry_path = (
+        PROJECT_ROOT
+        / "data"
+        / "wifi_telemetry.csv"
+    )
+
+    telemetry = pd.read_csv(telemetry_path)
+
+except FileNotFoundError:
+    st.error(
+        "wifi_telemetry.csv was not found in data/."
+    )
+    st.stop()
+
+except Exception as exc:
+    st.error(
+        f"Unable to load telemetry: {exc}"
+    )
+    st.stop()
+
+
+if telemetry.empty:
+    st.error("Telemetry dataset is empty.")
+    st.stop()
+
+
+# ============================================================
+# SIDEBAR
+# ============================================================
+
+st.sidebar.title("📡 Wireless Autopilot")
+st.sidebar.caption("Engineering Control Panel")
+
+scenario_index = st.sidebar.slider(
+    "Telemetry Scenario",
+    min_value=0,
+    max_value=len(telemetry) - 1,
+    value=0,
+)
+
+selected_row = telemetry.iloc[scenario_index].copy()
+
+
+# ============================================================
+# CLEAR RESULTS WHEN SCENARIO CHANGES
+# ============================================================
+
+previous_index = st.session_state.previous_scenario_index
+
+if (
+    previous_index is not None
+    and previous_index != scenario_index
+):
+    st.session_state.autopilot_result = None
+    st.session_state.breakpoint_result = None
+    st.session_state.recovery_result = None
+    st.session_state.full_agent_result = None
+    st.session_state.demo_result = None
+
+st.session_state.previous_scenario_index = scenario_index
+
+
+# ============================================================
+# CHAOS OPTIONS
+# ============================================================
+
+chaos_options = [
+    "NORMAL",
+    "CHANNEL CONGESTION",
+    "WEAK SIGNAL",
+    "INTERFERENCE",
+    "AP OVERLOAD",
+    "ROAMING EVENT",
+    "MIXED FAILURE",
+]
+
+try:
+    chaos_index = chaos_options.index(
+        st.session_state.chaos_scenario
+    )
+except ValueError:
+    chaos_index = 0
+
+
+st.sidebar.divider()
+st.sidebar.subheader("🔥 Wireless Chaos Lab")
+
+chaos_scenario = st.sidebar.selectbox(
+    "Failure Scenario",
+    chaos_options,
+    index=chaos_index,
+)
+
+
+# ============================================================
+# CHAOS CONTROLS
+# ============================================================
+
+if st.sidebar.button(
+    "🔥 INJECT FAILURE",
+    width="stretch",
+):
+    st.session_state.chaos_scenario = chaos_scenario
+    st.session_state.chaos_active = (
+        chaos_scenario != "NORMAL"
+    )
+
+    st.session_state.autopilot_result = None
+    st.session_state.breakpoint_result = None
+    st.session_state.recovery_result = None
+    st.session_state.full_agent_result = None
+    st.session_state.demo_result = None
+
+    st.rerun()
+
+
+if st.sidebar.button(
+    "↩ RESET NETWORK",
+    width="stretch",
+):
+    st.session_state.chaos_scenario = "NORMAL"
+    st.session_state.chaos_active = False
+
+    st.session_state.autopilot_result = None
+    st.session_state.breakpoint_result = None
+    st.session_state.recovery_result = None
+    st.session_state.full_agent_result = None
+    st.session_state.demo_result = None
+
+    st.rerun()
+
+
+# ============================================================
+# ACTIVE TELEMETRY
+# ============================================================
+
+if st.session_state.chaos_active:
+    active_row = apply_chaos_scenario(
+        selected_row,
+        st.session_state.chaos_scenario,
+    )
+else:
+    active_row = selected_row.copy()
+
+
+# ============================================================
+# SIDEBAR — AUTO BREAK
+# ============================================================
+
+st.sidebar.divider()
+st.sidebar.subheader("🧨 Network Breakpoint")
+
+if st.sidebar.button(
+    "🔥 FIND NETWORK BREAKPOINT",
+    width="stretch",
+):
+    with st.spinner(
+        "Searching for network breakpoint..."
+    ):
+        try:
+            breakpoint_result = find_breakpoint(
+                active_row,
+                minimum_clients=int(
+                    active_row["clients"]
+                ) + 1,
+                maximum_clients=max(
+                    int(active_row["clients"]) + 100,
+                    int(active_row["clients"]) * 3,
+                ),
+            )
+
+            st.session_state.breakpoint_result = (
+                breakpoint_result
+            )
+
+        except Exception as exc:
+            st.sidebar.error(
+                f"Breakpoint search failed: {exc}"
+            )
+
+
+# ============================================================
+# HEADER
+# ============================================================
+
+st.title("📡 Wireless Autopilot")
+
+st.caption(
+    "AI-assisted wireless diagnostics, optimization, "
+    "predictive analysis, failure simulation, and recovery validation."
+)
+
+
+# ============================================================
+# MODE BANNER
+# ============================================================
+
+if st.session_state.chaos_active:
+    st.error(
+        f"🔥 ACTIVE FAILURE: "
+        f"{st.session_state.chaos_scenario}"
+    )
+else:
+    st.success("🟢 NORMAL SIMULATION")
+
+
+# ============================================================
+# EXECUTIVE SUMMARY
+# ============================================================
+
+st.subheader("📊 Executive Network Summary")
+
+e1, e2, e3, e4 = st.columns(4)
+
+e1.metric(
+    "Network Mode",
+    (
+        "FAILURE"
+        if st.session_state.chaos_active
+        else "NORMAL"
+    ),
+)
+
+e2.metric(
+    "Clients",
+    int(active_row["clients"]),
+)
+
+e3.metric(
+    "Throughput",
+    f"{active_row['throughput_mbps']:.1f} Mbps",
+)
+
+e4.metric(
+    "Utilization",
+    f"{active_row['channel_utilization_pct']:.1f}%",
+)
+
+
+# ============================================================
+# LIVE SIMULATION STATE
+# ============================================================
+
+st.subheader("📡 Live Simulation State")
+
+s1, s2 = st.columns(2)
+
+with s1:
+    st.write(
+        f"**Band:** {active_row['band']}"
+    )
+    st.write(
+        f"**Channel:** {int(active_row['channel'])}"
+    )
+    st.write(
+        f"**Bandwidth:** "
+        f"{int(active_row['bandwidth_mhz'])} MHz"
+    )
+    st.write(
+        f"**Clients:** "
+        f"{int(active_row['clients'])}"
+    )
+
+with s2:
+    st.write(
+        f"**RSSI:** "
+        f"{active_row['rssi_dbm']:.2f} dBm"
+    )
+    st.write(
+        f"**SNR:** "
+        f"{active_row['snr_db']:.2f} dB"
+    )
+    st.write(
+        f"**Retry Rate:** "
+        f"{active_row['retry_rate_pct']:.2f}%"
+    )
+    st.write(
+        f"**Packet Loss:** "
+        f"{active_row['packet_loss_pct']:.2f}%"
+    )
+
+
+st.divider()
+
+
+# ============================================================
+# DEMO ACTIONS
+# ============================================================
+
+st.header("🚀 Engineering Actions")
+
+demo_col, ai_col, auto_col = st.columns(3)
+
+
+# ============================================================
+# FULL RECRUITER DEMO
+# ============================================================
+
+with demo_col:
+
+    if st.button(
+        "🎬 FULL RECRUITER DEMO",
+        type="primary",
+        width="stretch",
+    ):
+        with st.spinner(
+            "Running complete recruiter demonstration..."
+        ):
+            try:
+                demo_result = run_demo(
+                    telemetry,
+                    scenario_index=scenario_index,
+                    failure="AP OVERLOAD",
+                )
+
+                st.session_state.demo_result = (
+                    demo_result
+                )
+
+                st.session_state.autopilot_result = (
+                    demo_result["analysis"]["diagnosis"]
+                )
+
+                st.session_state.full_agent_result = (
+                    demo_result["analysis"]
+                )
+
+                st.session_state.recovery_result = None
+
+            except Exception as exc:
+                st.error(
+                    f"Demo failed: {exc}"
+                )
+
+
+# ============================================================
+# FULL AI ENGINEERING ANALYSIS
+# ============================================================
+
+with ai_col:
+
+    if st.button(
+        "🧠 FULL AI ANALYSIS",
+        width="stretch",
+    ):
+        with st.spinner(
+            "AI Engineer is analyzing the network..."
+        ):
+            try:
+                agent = WirelessAgent(
+                    active_row
+                )
+
+                full_analysis = (
+                    agent.full_analysis()
+                )
+
+                st.session_state.full_agent_result = (
+                    full_analysis
+                )
+
+                st.session_state.autopilot_result = (
+                    full_analysis["diagnosis"]
+                )
+
+                st.session_state.recovery_result = None
+
+            except Exception as exc:
+                st.error(
+                    f"AI analysis failed: {exc}"
+                )
+
+
+# ============================================================
+# STANDARD AUTOPILOT
+# ============================================================
+
+with auto_col:
+
+    if st.button(
+        "🚀 RUN AUTOPILOT",
+        width="stretch",
+    ):
+        with st.spinner(
+            "Running wireless diagnostics..."
+        ):
+            try:
+                result = run_autopilot(
+                    active_row
+                )
+
+                st.session_state.autopilot_result = (
+                    result
+                )
+
+                st.session_state.recovery_result = None
+
+            except Exception as exc:
+                st.error(
+                    f"Autopilot failed: {exc}"
+                )
+
+
+# ============================================================
+# STORED RESULTS
+# ============================================================
+
+result = st.session_state.autopilot_result
+demo_result = st.session_state.demo_result
+full_agent_result = st.session_state.full_agent_result
+
+
+# ============================================================
+# FULL DEMO RESULT
+# ============================================================
+
+if demo_result is not None:
+
+    demo_analysis = demo_result["analysis"]
+    demo_summary = demo_analysis[
+        "engineering_summary"
+    ]
+
+    st.divider()
+    st.header("🎬 Recruiter Demo Result")
+
+    d1, d2, d3, d4 = st.columns(4)
+
+    d1.metric(
+        "Status",
+        demo_summary["network_status"],
+    )
+
+    d2.metric(
+        "Health",
+        f"{demo_summary['health_score']:.1f}/100",
+    )
+
+    d3.metric(
+        "Confidence",
+        f"{demo_summary['diagnostic_confidence']:.1f}/100",
+    )
+
+    threshold = demo_summary[
+        "failure_threshold_clients"
+    ]
+
+    d4.metric(
+        "Failure Threshold",
+        (
+            str(threshold)
+            if threshold is not None
+            else "N/A"
+        ),
+    )
+
+    st.subheader("Engineering Decision")
+
+    st.error(
+        f"Primary cause: "
+        f"{demo_summary['primary_root_cause']}"
+    )
+
+    st.success(
+        f"🎯 Recommended action: "
+        f"{demo_summary['recommended_action']}"
+    )
+
+    st.write(
+        f"Simulated improvement: "
+        f"**{demo_summary['simulated_improvement']:.2f}%**"
+    )
+
+    st.write(
+        f"Recovery result: "
+        f"**{demo_summary['recovery_status']}**"
+    )
+
+    st.caption(
+        "Demo values are generated from simulated telemetry "
+        "and software-model outcomes."
+    )
+
+
+# ============================================================
+# FULL AI ENGINEERING RESULT
+# ============================================================
+
+if full_agent_result is not None:
+
+    summary = full_agent_result[
+        "engineering_summary"
+    ]
+
+    st.divider()
+    st.header("🧠 AI Engineering Mission")
+
+    a1, a2, a3, a4 = st.columns(4)
+
+    a1.metric(
+        "Status",
+        summary["network_status"],
+    )
+
+    a2.metric(
+        "Health",
+        f"{summary['health_score']:.1f}/100",
+    )
+
+    a3.metric(
+        "Confidence",
+        f"{summary['diagnostic_confidence']:.1f}/100",
+    )
+
+    threshold = summary[
+        "failure_threshold_clients"
+    ]
+
+    a4.metric(
+        "Breakpoint",
+        (
+            str(threshold)
+            if threshold is not None
+            else "N/A"
+        ),
+    )
+
+    st.subheader("🔍 Primary Root Cause")
+
+    st.error(
+        f"{summary['primary_root_cause']} "
+        f"— {summary['primary_cause_score']:.1f}/100"
+    )
+
+    st.subheader("🎯 Recommended Action")
+
+    st.success(
+        f"**{summary['recommended_action']}**"
+    )
+
+    st.write(
+        f"Simulated improvement: "
+        f"**{summary['simulated_improvement']:.2f}%**"
+    )
+
+    st.subheader("🔄 Recovery")
+
+    recovery_status = summary[
+        "recovery_status"
+    ]
+
+    if recovery_status == "STRONG RECOVERY":
+        st.success(
+            f"✅ {recovery_status}"
+        )
+    elif recovery_status == "PARTIAL RECOVERY":
+        st.warning(
+            f"🟡 {recovery_status}"
+        )
+    else:
+        st.error(
+            f"🔴 {recovery_status}"
+        )
+
+    st.info(
+        "Deterministic wireless engines provide the numerical "
+        "results; the AI layer is used for engineering synthesis "
+        "and explanation."
+    )
+
+
+# ============================================================
+# STANDARD AUTOPILOT RESULT
+# ============================================================
+
+if result is not None:
+
+    health = result["health"]
+
+    st.divider()
+    st.header("🤖 Autopilot Diagnosis")
+
+    # --------------------------------------------------------
+    # HEALTH SUMMARY
+    # --------------------------------------------------------
+
+    st.subheader("Network Health")
+
+    h1, h2, h3, h4 = st.columns(4)
+
+    h1.metric(
+        "Overall",
+        f"{health['overall_score']:.2f}/100",
+    )
+
+    h2.metric(
+        "Signal",
+        f"{health['signal_score']:.2f}",
+    )
+
+    h3.metric(
+        "Congestion",
+        f"{health['congestion_score']:.2f}",
+    )
+
+    h4.metric(
+        "Reliability",
+        f"{health['reliability_score']:.2f}",
+    )
+
+    if health["status"] == "HEALTHY":
+        st.success(
+            f"Network Status: {health['status']}"
+        )
+    elif health["status"] == "DEGRADED":
+        st.warning(
+            f"Network Status: {health['status']}"
+        )
+    else:
+        st.error(
+            f"Network Status: {health['status']}"
+        )
+
+    # --------------------------------------------------------
+    # ANOMALY
+    # --------------------------------------------------------
+
+    st.subheader("Anomaly Detection")
+
+    anomaly = result["anomaly"]
+
+    an1, an2 = st.columns(2)
+
+    an1.metric(
+        "Anomaly",
+        "YES"
+        if anomaly["is_anomaly"]
+        else "NO",
+    )
+
+    an2.metric(
+        "Anomaly Score",
+        f"{anomaly['anomaly_score']:.6f}",
+    )
+
+    # --------------------------------------------------------
+    # ROOT CAUSE
+    # --------------------------------------------------------
+
+    st.subheader("Root-Cause Analysis")
+
+    for index, cause in enumerate(
+        result["root_causes"],
+        start=1,
+    ):
+
+        with st.expander(
+            (
+                f"{index}. {cause['name']} — "
+                f"{cause['score']:.2f}/100"
+            ),
+            expanded=(index == 1),
+        ):
+
+            for evidence in cause["evidence"]:
+                st.write(
+                    f"• {evidence}"
+                )
+
+    # --------------------------------------------------------
+    # REMEDIATION OPTIONS
+    # --------------------------------------------------------
+
+    st.subheader(
+        "Cause-Aware Remediation"
+    )
+
+    for index, action in enumerate(
+        result["candidate_actions"],
+        start=1,
+    ):
+
+        with st.expander(
+            f"{index}. {action['action']}"
+        ):
+
+            r1, r2, r3 = st.columns(3)
+
+            r1.metric(
+                "Relevance",
+                f"{action['relevance_score']:.1f}/100",
+            )
+
+            r2.metric(
+                "Improvement",
+                f"{action['improvement']:.1f}%",
+            )
+
+            r3.metric(
+                "Predicted Quality",
+                f"{action['predicted_quality']:.1f}",
+            )
+
+            st.write(
+                f"**Throughput:** "
+                f"{action['predicted_throughput']:.2f} Mbps"
+            )
+
+            st.write(
+                f"**Latency:** "
+                f"{action['predicted_latency']:.2f} ms"
+            )
+
+            st.write(
+                f"**Reason:** "
+                f"{action['rationale']}"
+            )
+
+    # --------------------------------------------------------
+    # RECOMMENDED ACTION
+    # --------------------------------------------------------
+
+    st.subheader(
+        "🎯 Recommended Remediation"
+    )
+
+    recommended = result[
+        "recommended_action"
+    ]
+
+    if recommended:
+
+        st.success(
+            f"🎯 **{recommended['action']}**"
+        )
+
+        st.caption(
+            "Selected by cause-aware ranking and software "
+            "what-if simulation."
+        )
+
+        rr1, rr2, rr3 = st.columns(3)
+
+        rr1.metric(
+            "Predicted Throughput",
+            f"{recommended['predicted_throughput']:.2f} Mbps",
+        )
+
+        rr2.metric(
+            "Predicted Latency",
+            f"{recommended['predicted_latency']:.2f} ms",
+        )
+
+        rr3.metric(
+            "Predicted Quality",
+            f"{recommended['predicted_quality']:.2f}",
+        )
+
+        st.write(
+            f"Estimated improvement: "
+            f"**{recommended['improvement']:.2f}%**"
+        )
+
+        st.info(
+            recommended["rationale"]
+        )
+
+        # ----------------------------------------------------
+        # RECOVERY BUTTON
+        # ----------------------------------------------------
+
+        if st.button(
+            "🔄 SIMULATE RECOMMENDED FIX",
+            width="stretch",
+        ):
+
+            with st.spinner(
+                "Simulating recovery..."
+            ):
+                try:
+
+                    recovery = simulate_recovery(
+                        active_row,
+                        recommended,
+                    )
+
+                    st.session_state.recovery_result = (
+                        recovery
+                    )
+
+                except Exception as exc:
+
+                    st.error(
+                        f"Recovery simulation failed: {exc}"
+                    )
+
+    else:
+        st.warning(
+            "No remediation action was available."
+        )
+
+    # --------------------------------------------------------
+    # CONFIDENCE
+    # --------------------------------------------------------
+
+    st.metric(
+        "Diagnostic Confidence",
+        f"{result['confidence']:.2f}/100",
+    )
+
+    st.caption(
+        "Confidence is calculated by the deterministic "
+        "Wireless Autopilot engine."
+    )
+
+
+# ============================================================
+# RECOVERY VALIDATION
+# ============================================================
+
+recovery_result = st.session_state.recovery_result
+
+if recovery_result is not None:
+
+    st.divider()
+    st.header("🔄 Recovery Validation")
+
+    if recovery_result.recovery_status == "STRONG RECOVERY":
+        st.success(
+            f"✅ {recovery_result.recovery_status}"
+        )
+    elif recovery_result.recovery_status == "PARTIAL RECOVERY":
+        st.warning(
+            f"🟡 {recovery_result.recovery_status}"
+        )
+    else:
+        st.error(
+            f"🔴 {recovery_result.recovery_status}"
+        )
+
+    before, after = st.columns(2)
+
+    with before:
+
+        st.subheader("Before Fix")
+
+        st.metric(
+            "Health",
+            f"{recovery_result.before_health:.2f}/100",
+        )
+
+        st.metric(
+            "Throughput",
+            f"{recovery_result.before_throughput:.2f} Mbps",
+        )
+
+        st.metric(
+            "Latency",
+            f"{recovery_result.before_latency:.2f} ms",
+        )
+
+        st.metric(
+            "Quality",
+            f"{recovery_result.before_quality:.2f}",
+        )
+
+    with after:
+
+        st.subheader("After Simulated Fix")
+
+        st.metric(
+            "Health",
+            f"{recovery_result.after_health:.2f}/100",
+            delta=f"+{recovery_result.health_improvement:.2f}",
+        )
+
+        st.metric(
+            "Throughput",
+            f"{recovery_result.after_throughput:.2f} Mbps",
+            delta=(
+                f"+{recovery_result.throughput_recovery_pct:.2f}%"
+            ),
+        )
+
+        st.metric(
+            "Latency",
+            f"{recovery_result.after_latency:.2f} ms",
+            delta=(
+                f"{recovery_result.latency_improvement_pct:.2f}%"
+            ),
+        )
+
+        st.metric(
+            "Quality",
+            f"{recovery_result.after_quality:.2f}",
+            delta=(
+                f"+{recovery_result.quality_improvement:.2f}"
+            ),
+        )
+
+    st.info(
+        recovery_result.explanation
+    )
+
+    st.caption(
+        "⚠ Predicted recovery values are software-model "
+        "estimates and are not physical RF measurements."
+    )
+
+
+# ============================================================
+# PREDICTIVE ANALYSIS
+# ============================================================
+
+st.divider()
+st.header("🔮 Predictive Wireless Analysis")
+
+try:
+
+    if st.session_state.chaos_active:
+        timeline_source = pd.DataFrame(
+            [active_row]
+        )
+    else:
+        timeline_source = telemetry
+
+    timeline = build_timeline(
+        timeline_source
+    )
+
+    predictive_result = analyze_trajectory(
+        timeline
+    )
+
+except Exception as exc:
+
+    st.error(
+        f"Predictive analysis failed: {exc}"
+    )
+    st.stop()
+
+
+# ============================================================
+# PREDICTIVE CHART
+# ============================================================
+
+st.subheader(
+    "Network Degradation Trajectory"
+)
+
+chart_data = timeline[
+    [
+        "channel_utilization_pct",
+        "retry_rate_pct",
+        "throughput_mbps",
+        "latency_ms",
+    ]
+].copy()
+
+st.line_chart(
+    chart_data,
+    width="stretch",
+)
+
+
+# ============================================================
+# PREDICTIVE SUMMARY
+# ============================================================
+
+prediction = predictive_result[
+    "failure_prediction"
+]
+
+p1, p2, p3 = st.columns(3)
+
+p1.metric(
+    "Failure Risk",
+    f"{prediction['risk_score']:.0f}/100",
+)
+
+p2.metric(
+    "Status",
+    prediction["status"],
+)
+
+p3.metric(
+    "Horizon",
+    (
+        f"{prediction['horizon_steps']} observations"
+        if prediction["horizon_steps"] is not None
+        else "N/A"
+    ),
+)
+
+
+if prediction["status"] == "STABLE":
+
+    st.success(
+        "🟢 The simulated network is currently stable."
+    )
+
+elif prediction["status"] == "DEGRADING":
+
+    st.warning(
+        "🟡 The simulated network is showing degradation."
+    )
+
+elif prediction["status"] == "HIGH RISK":
+
+    st.warning(
+        "🟠 Network performance is trending toward failure."
+    )
+
+else:
+
+    st.error(
+        "🔴 Failure risk is high in the simulation."
+    )
+
+
+# ============================================================
+# TREND DETAILS
+# ============================================================
+
+st.subheader(
+    "Trend Analysis"
+)
+
+for metric, values in predictive_result[
+    "trends"
+].items():
+
+    direction = values["direction"]
+
+    if direction == "INCREASING":
+        icon = "📈"
+    elif direction == "DECREASING":
+        icon = "📉"
+    else:
+        icon = "➡️"
+
+    st.write(
+        f"{icon} **{metric}** — "
+        f"{values['start']:.2f} → "
+        f"{values['end']:.2f} "
+        f"({direction})"
+    )
+
+
+# ============================================================
+# DEGRADATION SIGNALS
+# ============================================================
+
+st.subheader(
+    "⚠️ Degradation Signals"
+)
+
+if prediction["reasons"]:
+
+    for reason in prediction["reasons"]:
+        st.write(
+            f"• {reason}"
+        )
+
+else:
+
+    st.write(
+        "No significant degradation signals detected."
+    )
+
+
+# ============================================================
+# CHAOS COMPARISON
+# ============================================================
+
+if st.session_state.chaos_active:
+
+    st.divider()
+    st.header("🔥 Active Failure Simulation")
+
+    st.write(
+        f"**Scenario:** "
+        f"{st.session_state.chaos_scenario}"
+    )
+
+    before_col, after_col = st.columns(2)
+
+    with before_col:
+
+        st.subheader("Before Failure")
+
+        st.write(
+            f"Throughput: "
+            f"{selected_row['throughput_mbps']:.2f} Mbps"
+        )
+
+        st.write(
+            f"Latency: "
+            f"{selected_row['latency_ms']:.2f} ms"
+        )
+
+        st.write(
+            f"Clients: "
+            f"{int(selected_row['clients'])}"
+        )
+
+        st.write(
+            f"Utilization: "
+            f"{selected_row['channel_utilization_pct']:.2f}%"
+        )
+
+    with after_col:
+
+        st.subheader("After Failure")
+
+        st.write(
+            f"Throughput: "
+            f"{active_row['throughput_mbps']:.2f} Mbps"
+        )
+
+        st.write(
+            f"Latency: "
+            f"{active_row['latency_ms']:.2f} ms"
+        )
+
+        st.write(
+            f"Clients: "
+            f"{int(active_row['clients'])}"
+        )
+
+        st.write(
+            f"Utilization: "
+            f"{active_row['channel_utilization_pct']:.2f}%"
+        )
+
+
+# ============================================================
+# AUTO BREAK RESULTS
+# ============================================================
+
+breakpoint_result = st.session_state.breakpoint_result
+
+if breakpoint_result is not None:
+
+    st.divider()
+    st.header("🧨 Network Breakpoint")
+
+    st.warning(
+        "Minimum simulated client load above the current "
+        "state that crosses the configured critical boundary."
+    )
+
+    b1, b2, b3, b4 = st.columns(4)
+
+    b1.metric(
+        "Current Clients",
+        f"{breakpoint_result.current_clients}",
+    )
+
+    b2.metric(
+        "Failure Threshold",
+        f"{breakpoint_result.threshold_clients}",
+    )
+
+    b3.metric(
+        "Health at Threshold",
+        f"{breakpoint_result.health_score:.1f}/100",
+    )
+
+    b4.metric(
+        "Iterations",
+        f"{breakpoint_result.iterations}",
+    )
+
+    additional_clients = (
+        breakpoint_result.threshold_clients
+        - breakpoint_result.current_clients
+    )
+
+    st.write(
+        f"**Additional clients required:** "
+        f"{additional_clients}"
+    )
+
+    st.subheader(
+        "Threshold Conditions"
+    )
+
+    t1, t2, t3, t4 = st.columns(4)
+
+    t1.metric(
+        "Utilization",
+        f"{breakpoint_result.utilization_pct:.2f}%",
+    )
+
+    t2.metric(
+        "Retry Rate",
+        f"{breakpoint_result.retry_rate_pct:.2f}%",
+    )
+
+    t3.metric(
+        "Throughput",
+        f"{breakpoint_result.throughput_mbps:.2f} Mbps",
+    )
+
+    t4.metric(
+        "Latency",
+        f"{breakpoint_result.latency_ms:.2f} ms",
+    )
+
+    if breakpoint_result.status == "CRITICAL":
+
+        st.error(
+            "🔴 The simulated network crossed the "
+            "critical-degradation boundary."
+        )
+
+    elif breakpoint_result.status == "DEGRADED":
+
+        st.warning(
+            "🟡 The simulated network is degraded "
+            "at the identified threshold."
+        )
+
+    else:
+
+        st.info(
+            f"Threshold status: "
+            f"{breakpoint_result.status}"
+        )
+
+    st.subheader(
+        "Engineering Interpretation"
+    )
+
+    st.info(
+        breakpoint_result.explanation
+    )
+
+    st.caption(
+        "The breakpoint is a software-simulation result "
+        "and requires real wireless test validation."
+    )
+
+
+# ============================================================
+# FOOTER
+# ============================================================
+
+st.divider()
+
+st.caption(
+    "Wireless Autopilot — software prototype using simulated "
+    "wireless telemetry and modeled outcomes. "
+    "Real RF measurements are required for production validation."
+)
