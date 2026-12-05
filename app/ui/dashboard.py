@@ -29,6 +29,8 @@ from app.autopilot import run_autopilot
 from app.data.chaos import apply_chaos_scenario
 from app.data.timeline import build_timeline
 from app.demo import run_demo
+from app.telemetry.adapter import create_live_adapter
+from app.telemetry.models import CollectionStatus
 
 
 # ============================================================
@@ -203,20 +205,106 @@ if telemetry.empty:
 
 
 # ============================================================
+# LIVE WI-FI ADAPTER (initialized once)
+# ============================================================
+
+if "live_adapter" not in st.session_state:
+    st.session_state.live_adapter = create_live_adapter()
+    st.session_state.live_monitoring = False
+    st.session_state.live_snapshot = None
+    st.session_state.live_history = []
+
+live_adapter = st.session_state.live_adapter
+
+
+# ============================================================
 # SIDEBAR
 # ============================================================
 
 st.sidebar.title("📡 Wireless Autopilot")
 st.sidebar.caption("Engineering Control Panel")
 
-scenario_index = st.sidebar.slider(
-    "Telemetry Scenario",
-    min_value=0,
-    max_value=len(telemetry) - 1,
-    value=0,
+# Operating mode selection
+mode = st.sidebar.radio(
+    "Operating Mode",
+    ["SIMULATION", "LIVE WI-FI MONITORING"],
+    index=0,
+    help="SIMULATION uses generated telemetry. LIVE reads actual Windows Wi-Fi interface."
 )
 
-selected_row = telemetry.iloc[scenario_index].copy()
+if mode == "SIMULATION":
+    scenario_index = st.sidebar.slider(
+        "Telemetry Scenario",
+        min_value=0,
+        max_value=len(telemetry) - 1,
+        value=0,
+    )
+
+    selected_row = telemetry.iloc[scenario_index].copy()
+else:
+    # Live mode
+    selected_row = None
+    if live_adapter:
+        # Live monitoring controls
+        st.sidebar.divider()
+        st.sidebar.subheader("📶 Live Wi-Fi Monitoring")
+
+        col1, col2 = st.sidebar.columns(2)
+        with col1:
+            if st.button("▶️ Start", disabled=st.session_state.live_monitoring, use_container_width=True):
+                st.session_state.live_monitoring = True
+                st.rerun()
+        with col2:
+            if st.button("⏹️ Stop", disabled=not st.session_state.live_monitoring, use_container_width=True):
+                st.session_state.live_monitoring = False
+                st.rerun()
+
+        if st.sidebar.button("🔄 Refresh Now", use_container_width=True):
+            if live_adapter:
+                snapshot = live_adapter.collect_once(include_probes=True)
+                st.session_state.live_snapshot = snapshot
+                st.session_state.live_history.append(snapshot)
+                # Keep last 100 snapshots
+                if len(st.session_state.live_history) > 100:
+                    st.session_state.live_history = st.session_state.live_history[-100:]
+                st.rerun()
+
+        # Sampling interval
+        sampling_interval = st.sidebar.slider(
+            "Sampling Interval (sec)",
+            min_value=5,
+            max_value=60,
+            value=10,
+            help="Interval between automatic live collections"
+        )
+
+        # Show last collection time
+        if st.session_state.live_snapshot:
+            st.sidebar.caption(f"Last update: {st.session_state.live_snapshot.timestamp.strftime('%H:%M:%S')}")
+
+        # Auto-collect when monitoring
+        if st.session_state.live_monitoring and live_adapter:
+            import time
+            last_collection = getattr(st.session_state, 'last_collection_time', 0)
+            if time.time() - last_collection > sampling_interval:
+                snapshot = live_adapter.collect_once(include_probes=True)
+                st.session_state.live_snapshot = snapshot
+                st.session_state.live_history.append(snapshot)
+                if len(st.session_state.live_history) > 100:
+                    st.session_state.live_history = st.session_state.live_history[-100:]
+                st.session_state.last_collection_time = time.time()
+                st.rerun()
+
+    # For live mode, use the latest snapshot or create a placeholder
+    if st.session_state.live_snapshot:
+        # Convert live snapshot to simulation-compatible row
+        live_sim_row = live_adapter.to_simulation_row()
+        if live_sim_row is not None:
+            selected_row = live_sim_row
+        else:
+            selected_row = telemetry.iloc[0].copy()
+    else:
+        selected_row = telemetry.iloc[0].copy()
 
 
 # ============================================================
@@ -373,13 +461,139 @@ st.caption(
 # MODE BANNER
 # ============================================================
 
-if st.session_state.chaos_active:
+if mode == "LIVE WI-FI MONITORING":
+    st.info("📶 LIVE WI-FI MONITORING MODE — Reading actual Windows Wi-Fi interface")
+elif st.session_state.chaos_active:
     st.error(
         f"🔥 ACTIVE FAILURE: "
         f"{st.session_state.chaos_scenario}"
     )
 else:
     st.success("🟢 NORMAL SIMULATION")
+
+
+# ============================================================
+# LIVE WI-FI MONITORING SECTION
+# ============================================================
+
+if mode == "LIVE WI-FI MONITORING" and st.session_state.live_snapshot:
+    snapshot = st.session_state.live_snapshot
+
+    st.divider()
+    st.header("📶 Live Wi-Fi Monitoring")
+
+    # Connection status indicator
+    status_col1, status_col2, status_col3, status_col4 = st.columns(4)
+
+    with status_col1:
+        if snapshot.connection_status == CollectionStatus.CONNECTED:
+            st.success("🟢 CONNECTED")
+        elif snapshot.connection_status == CollectionStatus.DISCONNECTED:
+            st.error("🔴 DISCONNECTED")
+        elif snapshot.connection_status == CollectionStatus.COLLECTION_ERROR:
+            st.error("⚠️ COLLECTION ERROR")
+        else:
+            st.warning(f"⚪ {snapshot.connection_status.value}")
+
+    with status_col2:
+        if snapshot.ssid.is_available():
+            st.metric("SSID", snapshot.ssid.value)
+        else:
+            st.metric("SSID", "UNAVAILABLE")
+
+    with status_col3:
+        if snapshot.signal_quality_pct.is_available():
+            st.metric("Signal Quality", f"{snapshot.signal_quality_pct.value}%")
+        else:
+            st.metric("Signal Quality", "UNAVAILABLE")
+
+    with status_col4:
+        if snapshot.rssi_dbm.is_available():
+            st.metric("RSSI", f"{snapshot.rssi_dbm.value} dBm")
+        else:
+            st.metric("RSSI", "UNAVAILABLE")
+
+    # Detailed metrics
+    detail_col1, detail_col2 = st.columns(2)
+
+    with detail_col1:
+        st.subheader("Connection Details")
+        if snapshot.interface_name:
+            st.write(f"**Interface:** {snapshot.interface_name}")
+        if snapshot.channel.is_available():
+            st.write(f"**Channel:** {snapshot.channel.value}")
+        if snapshot.phy_type.is_available():
+            st.write(f"**PHY Type:** {snapshot.phy_type.value}")
+
+    with detail_col2:
+        st.subheader("Link Rates & Signal")
+        if snapshot.rx_link_rate_mbps.is_available():
+            st.write(f"**RX Rate:** {snapshot.rx_link_rate_mbps.value} Mbps")
+        if snapshot.tx_link_rate_mbps.is_available():
+            st.write(f"**TX Rate:** {snapshot.tx_link_rate_mbps.value} Mbps")
+        if snapshot.rssi_dbm.is_available():
+            st.write(f"**RSSI:** {snapshot.rssi_dbm.value} dBm")
+        if snapshot.signal_quality_pct.is_available():
+            st.write(f"**Signal Quality:** {snapshot.signal_quality_pct.value}%")
+
+    # Network Quality Probes
+    st.subheader("Network Quality Probes")
+
+    probe_col1, probe_col2 = st.columns(2)
+
+    with probe_col1:
+        st.write("**Gateway Probe**")
+        if snapshot.gateway_ip.is_available():
+            st.write(f"Gateway IP: {snapshot.gateway_ip.value}")
+        if snapshot.gateway_probe:
+            probe = snapshot.gateway_probe
+            if probe.success:
+                st.success(f"Avg Latency: {probe.avg_latency_ms} ms")
+                st.write(f"Min: {probe.min_latency_ms} ms | Max: {probe.max_latency_ms} ms")
+                st.write(f"Packet Loss: {probe.packet_loss_pct:.1f}%")
+                st.write(f"Packets: {probe.packets_received}/{probe.packets_sent}")
+            else:
+                st.error(f"Probe failed: {probe.error or 'Unknown error'}")
+        else:
+            st.write("No gateway probe data")
+
+    with probe_col2:
+        st.write("**External Probe (8.8.8.8)**")
+        if snapshot.external_probe:
+            probe = snapshot.external_probe
+            if probe.success:
+                st.success(f"Avg Latency: {probe.avg_latency_ms} ms")
+                st.write(f"Min: {probe.min_latency_ms} ms | Max: {probe.max_latency_ms} ms")
+                st.write(f"Packet Loss: {probe.packet_loss_pct:.1f}%")
+                st.write(f"Packets: {probe.packets_received}/{probe.packets_sent}")
+            else:
+                st.error(f"Probe failed: {probe.error or 'Unknown error'}")
+        else:
+            st.write("No external probe data")
+
+    # Live history chart
+    if len(st.session_state.live_history) > 1:
+        st.subheader("Signal History")
+        import pandas as pd
+        history_data = []
+        for snap in st.session_state.live_history:
+            history_data.append({
+                "Time": snap.timestamp,
+                "RSSI (dBm)": snap.rssi_dbm.value if snap.rssi_dbm.is_available() else None,
+                "Signal Quality (%)": snap.signal_quality_pct.value if snap.signal_quality_pct.is_available() else None,
+                "Gateway Latency (ms)": snap.gateway_probe.avg_latency_ms if snap.gateway_probe and snap.gateway_probe.success else None,
+            })
+        if history_data:
+            df = pd.DataFrame(history_data)
+            st.line_chart(df.set_index("Time"))
+
+    # Warnings
+    if snapshot.warnings:
+        st.subheader("⚠️ Warnings")
+        for warning in snapshot.warnings:
+            st.warning(warning)
+
+    st.caption(f"Last update: {snapshot.timestamp.strftime('%H:%M:%S')} | Duration: {snapshot.collection_duration_ms:.0f}ms")
 
 
 # ============================================================
@@ -390,75 +604,73 @@ st.subheader("📊 Executive Network Summary")
 
 e1, e2, e3, e4 = st.columns(4)
 
+mode_display = mode
+if mode == "SIMULATION":
+    mode_display = "FAILURE" if st.session_state.chaos_active else "NORMAL"
+
 e1.metric(
     "Network Mode",
-    (
-        "FAILURE"
-        if st.session_state.chaos_active
-        else "NORMAL"
-    ),
+    mode_display,
 )
 
 e2.metric(
     "Clients",
-    int(active_row["clients"]),
+    int(active_row.get("clients", 1)) if not pd.isna(active_row.get("clients", 1)) else 1,
 )
 
 e3.metric(
     "Throughput",
-    f"{active_row['throughput_mbps']:.1f} Mbps",
+    f"{active_row.get('throughput_mbps', 0):.1f} Mbps" if not pd.isna(active_row.get("throughput_mbps", 0)) else "N/A",
 )
 
 e4.metric(
     "Utilization",
-    f"{active_row['channel_utilization_pct']:.1f}%",
+    f"{active_row.get('channel_utilization_pct', 0):.1f}%" if not pd.isna(active_row.get("channel_utilization_pct", 0)) else "N/A",
 )
 
 
 # ============================================================
-# LIVE SIMULATION STATE
+# LIVE SIMULATION STATE (for simulation mode)
 # ============================================================
 
-st.subheader("📡 Live Simulation State")
+if mode == "SIMULATION":
+    st.subheader("📡 Live Simulation State")
 
-s1, s2 = st.columns(2)
+    s1, s2 = st.columns(2)
 
-with s1:
-    st.write(
-        f"**Band:** {active_row['band']}"
-    )
-    st.write(
-        f"**Channel:** {int(active_row['channel'])}"
-    )
-    st.write(
-        f"**Bandwidth:** "
-        f"{int(active_row['bandwidth_mhz'])} MHz"
-    )
-    st.write(
-        f"**Clients:** "
-        f"{int(active_row['clients'])}"
-    )
+    with s1:
+        st.write(
+            f"**Band:** {active_row['band']}"
+        )
+        st.write(
+            f"**Channel:** {int(active_row['channel'])}"
+        )
+        st.write(
+            f"**Bandwidth:** "
+            f"{int(active_row['bandwidth_mhz'])} MHz"
+        )
+        st.write(
+            f"**Clients:** "
+            f"{int(active_row['clients'])}"
+        )
 
-with s2:
-    st.write(
-        f"**RSSI:** "
-        f"{active_row['rssi_dbm']:.2f} dBm"
-    )
-    st.write(
-        f"**SNR:** "
-        f"{active_row['snr_db']:.2f} dB"
-    )
-    st.write(
-        f"**Retry Rate:** "
-        f"{active_row['retry_rate_pct']:.2f}%"
-    )
-    st.write(
-        f"**Packet Loss:** "
-        f"{active_row['packet_loss_pct']:.2f}%"
-    )
-
-
-st.divider()
+    with s2:
+        st.write(
+            f"**RSSI:** "
+            f"{active_row['rssi_dbm']:.2f} dBm"
+        )
+        st.write(
+            f"**SNR:** "
+            f"{active_row['snr_db']:.2f} dB"
+        )
+        st.write(
+            f"**Retry Rate:** "
+            f"{active_row['retry_rate_pct']:.2f}%"
+        )
+        st.write(
+            f"**Packet Loss:** "
+            f"{active_row['packet_loss_pct']:.2f}%"
+        )
 
 
 # ============================================================
