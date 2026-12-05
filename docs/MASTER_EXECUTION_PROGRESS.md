@@ -17,13 +17,13 @@
 | 3 | Complete Live Wireless Diagnostics | ✅ VERIFIED | 2026-12-05 | 2026-12-05 |
 | 4 | Continuous Monitoring & Telemetry History | ✅ VERIFIED | 2026-12-05 | 2026-12-05 |
 | 5 | JioFiber Router Discovery & Read-Only Integration | ✅ IMPLEMENTED | 2026-12-05 | 2026-12-05 |
-| 6 | Connected-Device & AP Monitoring | 🟡 FRAMEWORK COMPLETE | 2026-12-05 | 2026-12-05 |
+| 6 | Connected-Device & AP Monitoring | 🟡 BLOCKED (stock firmware) | 2026-12-05 | 2026-12-05 |
 | 7 | Controlled Hardware Remediation | 🟡 DRY-RUN READY | 2026-12-05 | 2026-12-05 |
 | 8 | Complete Streamlit Dashboard | ✅ VERIFIED | 2026-12-05 | 2026-12-05 |
 | 9 | Security, Privacy & Reliability | ✅ VERIFIED | 2026-12-05 | 2026-12-05 |
 | 10 | Complete Testing & Real Hardware Verification | ✅ VERIFIED | 2026-12-05 | 2026-12-05 |
-| 11 | Live Application Demonstration & Screenshot Evidence | ✅ FRAMEWORK READY | 2026-12-05 | 2026-12-05 |
-| 12 | GitHub, Cloud Deployment & Final Release | ✅ GITHUB COMPLETE | 2026-12-05 | 2026-12-05 |
+| 11 | Live Application Demonstration & Screenshot Evidence | ✅ COMPLETED | 2026-12-05 | 2026-12-05 |
+| 12 | GitHub, Cloud Deployment & Final Release | 🟡 GITHUB DONE | 2026-12-05 | 2026-12-05 |
 
 ---
 
@@ -209,23 +209,67 @@ HEALTH:
 
 ---
 
-## Phase 6 — Connected-Device & AP Monitoring 🟡 FRAMEWORK COMPLETE
+## Phase 3 — AP Radio Statistics and Channel Utilization 🟡 BLOCKED (stock firmware)
 
 ### Status
-**Framework complete, no live data available from stock firmware.**
+**Blocked by stock firmware — no machine-readable AP statistics exposed.**
 
-The JioFiber stock firmware exposes **zero** machine-readable management endpoints. The web interface is a JavaScript SPA served on port 80 with form-based authentication, but no REST/JSON APIs, SNMP, UPnP, or TR-069 interfaces.
+The JioFiber stock firmware exposes **zero** machine-readable management endpoints for AP statistics, radio state, channel utilization, retry counters, or error counters.
 
 ### Framework Ready For
-- OpenWrt flashing (exposes ubus/REST)
+- OpenWrt flashing (exposes ubus/REST with full radio statistics)
+- Vendor API access (requires Jio partnership)
+- TR-069/CWMP (not exposed on consumer firmware)
+
+### Implementation
+- `JioFiberAdapter.get_radio_info()` — HTML table/JSON parsing stubs for radio status
+- Dashboard display with "No radio data available" message
+- All radio metrics marked UNAVAILABLE with proper provenance
+
+### Blocked Capabilities
+| Capability | Status | Reason |
+|------------|--------|--------|
+| Radio state | BLOCKED | No API endpoint |
+| Operating channel | BLOCKED | No API endpoint |
+| Channel width | BLOCKED | No API endpoint |
+| Band | BLOCKED | No API endpoint |
+| Radio utilization | BLOCKED | No API endpoint |
+| Retry counters | BLOCKED | No API endpoint |
+| Interface error counters | BLOCKED | No API endpoint |
+| Client count per radio | BLOCKED | No API endpoint |
+| AP uptime | BLOCKED | No API endpoint |
+| Transmission statistics | BLOCKED | No API endpoint |
+
+---
+
+## Phase 4 — Complete Connected-Device Monitoring 🟡 BLOCKED (stock firmware)
+
+### Status
+**Blocked by stock firmware — no machine-readable connected-device data exposed.**
+
+The JioFiber stock firmware exposes **zero** machine-readable management endpoints for connected-device information.
+
+### Framework Ready For
+- OpenWrt flashing (exposes ubus/REST with full client list)
 - Vendor API access (requires Jio partnership)
 - TR-069/CWMP (not exposed on consumer firmware)
 
 ### Implementation
 - `JioFiberAdapter.get_connected_devices()` — HTML table/JSON parsing stubs
-- `JioFiberAdapter.get_radio_info()` — Radio status parsing stubs
 - Dashboard display with "No connected device data available" message
 - Privacy-safe MAC redaction (shows `XX:XX:XX` for last 3 octets)
+- All device metrics marked UNAVAILABLE with proper provenance
+
+### Blocked Capabilities
+| Capability | Status | Reason |
+|------------|--------|--------|
+| Connected device list | BLOCKED | No API endpoint |
+| Client IP addresses | BLOCKED | No API endpoint |
+| Client MAC addresses | BLOCKED | No API endpoint |
+| Connection type | BLOCKED | No API endpoint |
+| Associated AP/BSSID | BLOCKED | No API endpoint |
+| Last-seen timestamp | BLOCKED | No API endpoint |
+| Device count | BLOCKED | No API endpoint |
 
 ---
 
