@@ -15,6 +15,22 @@ from app.models.anomaly import (
 )
 
 
+REQUIRED_FIELDS = [
+    "band", "channel", "bandwidth_mhz", "clients",
+    "rssi_dbm", "noise_floor_dbm", "snr_db",
+    "channel_utilization_pct", "retry_rate_pct",
+    "packet_loss_pct", "mcs", "throughput_mbps",
+    "latency_ms", "quality_score",
+]
+
+
+def _validate_telemetry_row(row: pd.Series) -> None:
+    """Validate that the telemetry row has all required fields."""
+    missing = [f for f in REQUIRED_FIELDS if f not in row.index]
+    if missing:
+        raise ValueError(f"Telemetry row missing required fields: {missing}")
+
+
 def run_autopilot(row: pd.Series) -> dict[str, Any]:
     """
     Run the current-state Wireless Autopilot.
@@ -27,6 +43,12 @@ def run_autopilot(row: pd.Series) -> dict[str, Any]:
         -> Cause-Aware Optimization
         -> Diagnostic Confidence
     """
+
+    # =========================================================
+    # INPUT VALIDATION
+    # =========================================================
+
+    _validate_telemetry_row(row)
 
     # =========================================================
     # 1. HEALTH ANALYSIS

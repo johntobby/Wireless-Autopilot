@@ -1,258 +1,125 @@
-Absolutely. Here is a **clean, compact, GitHub-ready single-page README** based on the project you actually built. It removes the conversational leftovers and keeps the strongest technical points.
-
-Replace the **entire contents** of `README.md` with this:
-
-````markdown
 # 📡 Wireless Autopilot
 
 **AI-assisted wireless systems diagnostics, optimization, predictive analysis, failure simulation, and recovery validation platform.**
 
-Wireless Autopilot is a software prototype that analyzes wireless telemetry to detect network degradation, identify likely root causes, evaluate remediation strategies, predict degradation trends, find simulated failure thresholds, and validate recovery through software-based what-if simulations.
+Wireless Autopilot is a software-based engineering platform that analyzes wireless telemetry to detect network degradation, identify evidence-based root causes, evaluate remediation strategies through cause-aware optimization and what-if simulation, predict degradation trajectories, find simulated failure thresholds, and validate recovery.
 
-> **Important:** This project currently uses simulated wireless telemetry and modeled outcomes. It is not a replacement for measurements from real wireless hardware or RF test equipment.
+> **Important:** This project currently uses simulated wireless telemetry and modeled outcomes. It is not a replacement for measurements from real wireless hardware, AP controllers, or RF test equipment.
 
 ---
 
 ## 🚀 What It Does
 
-Wireless Autopilot combines deterministic wireless analysis, machine learning, optimization, simulation, predictive analysis, and a controlled local LLM explanation layer into one workflow:
+Wireless Autopilot combines deterministic wireless analysis, machine learning, optimization, simulation, predictive analysis, and a controlled AI explanation layer into one cohesive workflow:
 
 ```text
 Wireless Telemetry
        ↓
-Network Health
+Network Health Engine
        ↓
-Anomaly Detection
+ML Anomaly Detection (Isolation Forest)
        ↓
-Root-Cause Analysis
+Explainable Root-Cause Analysis
        ↓
-Cause-Aware Remediation
+Cause-Aware Remediation Optimizer
        ↓
-What-If Simulation
+What-If Simulation Model
        ↓
-Failure Threshold Analysis
+Failure Threshold Breakpoint Search
        ↓
-Recovery Simulation
+Recovery Validation Simulation
        ↓
-AI Engineering Explanation
-````
+AI Engineering Explanation Layer
+```
+
+---
 
 ## 🧠 Core Features
 
-### Wireless Health Engine
+### 1. Wireless Health Engine (`app/analysis/health.py`)
+Evaluates signal quality, channel congestion, transmission reliability, and latency health into an overall score and status classification (`HEALTHY`, `DEGRADED`, `CRITICAL`).
 
-Evaluates:
+### 2. ML Anomaly Detection (`app/models/anomaly.py`)
+Uses an **Isolation Forest** model to analyze multi-dimensional wireless telemetry (`RSSI`, `SNR`, `Clients`, `Channel Utilization`, `Retry Rate`, `Packet Loss`, `Throughput`, `Latency`, `MCS`) and compute anomaly scores.
 
-* Signal health
-* Congestion health
-* Transmission reliability
-* Latency health
-* Overall network health
+### 3. Explainable Root-Cause Analysis (`app/analysis/root_cause.py`)
+Identifies probable root causes (Channel Congestion, Weak Signal / RF Quality, Transmission Reliability, Latency / Queueing) using interpretable weighted evidence.
 
-Classifies the network as:
+### 4. Cause-Aware Remediation Optimizer (`app/analysis/optimizer.py`)
+Ranks candidate remediation actions based on root-cause relevance and what-if simulation impact.
 
-`HEALTHY` · `DEGRADED` · `CRITICAL`
+### 5. What-If Simulation (`app/analysis/optimizer.py`)
+Simulates candidate actions and estimates changes in throughput, latency, quality, and health.
 
-### ML Anomaly Detection
+### 6. Failure Threshold Breakpoint Search (`app/analysis/breakpoint.py`)
+Uses binary search to find the minimum simulated client load above current state that crosses critical degradation boundaries.
 
-Uses an **Isolation Forest** model to analyze wireless telemetry such as:
+### 7. Recovery Simulation (`app/analysis/recovery.py`)
+Simulates post-fix network states and classifies recovery as `STRONG RECOVERY`, `PARTIAL RECOVERY`, or `NO MEANINGFUL RECOVERY`.
 
-`RSSI` · `SNR` · `Clients` · `Channel Utilization` · `Retry Rate` · `Packet Loss` · `Throughput` · `Latency`
+### 8. Wireless Chaos Lab (`app/data/chaos.py`)
+Injects controlled failure scenarios (`CHANNEL CONGESTION`, `WEAK SIGNAL`, `INTERFERENCE`, `AP OVERLOAD`, `ROAMING EVENT`, `MIXED FAILURE`) into telemetry streams.
 
-Returns an anomaly decision and anomaly score.
+### 9. Predictive Wireless Analysis (`app/analysis/predictive.py` & `trend.py`)
+Analyzes time-series degradation trajectories and computes prototype failure risk scores and horizon estimates.
 
-### Explainable Root-Cause Analysis
+### 10. Controlled AI Engineering Agent (`app/ai/agent.py` & `tools.py`)
+Executes structured workflows (`inspect_network()`, `diagnose_network()`, `find_network_breakpoint()`, `simulate_recommended_fix()`) under strict architectural boundaries.
 
-Identifies likely causes such as:
-
-* Channel Congestion
-* Weak Signal / RF Quality
-* Transmission Reliability
-* Latency / Queueing
-
-and provides supporting telemetry evidence.
-
-### Cause-Aware Optimization
-
-Remediation is selected according to the identified problem rather than simply choosing the largest numerical improvement.
-
-Examples include:
-
-```text
-Weak RF Quality
-    ↓
-Roam client to stronger AP
-
-Channel Congestion
-    ↓
-Change channel
-Reduce client contention
-Adjust bandwidth
-```
-
-### What-If Simulation
-
-Simulates candidate actions and estimates changes in:
-
-* Throughput
-* Latency
-* Quality
-
-These are software-model estimates, not physical measurements.
-
-### Predictive Wireless Analysis
-
-Generates a controlled degradation timeline and evaluates trends such as:
-
-```text
-Channel Utilization ↑
-Retry Rate          ↑
-Latency             ↑
-Throughput          ↓
-```
-
-The system produces a prototype failure-risk score and estimated horizon.
-
-### 🔥 Wireless Chaos Lab
-
-Controlled failure injection for:
-
-`CHANNEL CONGESTION` · `WEAK SIGNAL` · `INTERFERENCE` · `AP OVERLOAD` · `ROAMING EVENT` · `MIXED FAILURE`
-
-### 🧨 Auto Break / Failure Threshold
-
-Uses a binary-search-style approach to find the minimum additional simulated client load that crosses the configured critical-degradation boundary.
-
-### 🔄 Recovery Simulation
-
-After selecting a remediation action, the system simulates the post-fix state and recalculates network health.
-
-Recovery states:
-
-`STRONG RECOVERY` · `PARTIAL RECOVERY` · `NO MEANINGFUL RECOVERY`
-
-### 🤖 Controlled AI Engineering Agent
-
-Provides predefined engineering tools:
-
-```text
-inspect_network()
-diagnose_network()
-find_network_breakpoint()
-simulate_recommended_fix()
-```
-
-These can be combined into a full engineering mission:
-
-```text
-Inspect
-  ↓
-Diagnose
-  ↓
-Find Breakpoint
-  ↓
-Recommended Action
-  ↓
-Simulate Recovery
-  ↓
-Engineering Summary
-```
-
-### 🧠 Local LLM Explanation Layer
-
-A lightweight local Qwen model is used for engineering-oriented explanations.
-
-The architecture intentionally separates:
-
-```text
-Deterministic Engineering Logic
-            ↓
-       Numerical Truth
-            ↓
-      Local LLM Layer
-            ↓
- Natural-Language Explanation
-```
-
-The LLM is **not** the source of telemetry measurements, confidence scores, or simulation calculations.
+### 11. Dual AI Explanation Layer (`app/ai/engineer.py` & `deterministic_provider.py`)
+Supports local Qwen/Ollama models with an automatic fallback to a deterministic explanation provider for hosted cloud environments (e.g., Streamlit Community Cloud).
 
 ---
 
-## 🖥️ Dashboard
-
-The Streamlit dashboard provides:
-
-* Executive Network Summary
-* Live Simulation State
-* Wireless Autopilot
-* AI Engineering Mission
-* Recommended Remediation
-* Recovery Validation
-* Predictive Wireless Analysis
-* Wireless Chaos Lab
-* Network Breakpoint
-* Full Recruiter Demo
-
----
-
-## 🎬 Recruiter Demo Flow
-
-The recommended demonstration is:
+## 🏗️ System Architecture
 
 ```text
-Normal Network
-     ↓
-Inject AP Overload
-     ↓
-Detect Anomaly
-     ↓
-Identify Root Cause
-     ↓
-Find Failure Threshold
-     ↓
-Select Remediation
-     ↓
-Simulate Recovery
-     ↓
-Generate Engineering Summary
-```
-
-The goal is to demonstrate a complete **detection → diagnosis → decision → validation** workflow rather than simply displaying network metrics.
-
----
-
-## 🏗️ Architecture
-
-```text
-                  WIRELESS TELEMETRY
-                         │
-                         ▼
-                  ┌──────────────┐
-                  │ Health Engine│
-                  └──────┬───────┘
-                         │
-              ┌──────────┴──────────┐
-              ▼                     ▼
-       Anomaly Detection     Root-Cause Analysis
-              │                     │
-              └──────────┬──────────┘
-                         ▼
-                  Cause-Aware
-                   Optimizer
-                         │
-              ┌──────────┴──────────┐
-              ▼                     ▼
-        What-If Model          Breakpoint Search
-              │                     │
-              └──────────┬──────────┘
-                         ▼
-                 Recovery Simulation
-                         │
-                         ▼
-                AI Engineering Layer
-                         │
-                         ▼
-                   Streamlit UI
+                       ┌───────────────────────┐
+                       │  Wireless Telemetry   │
+                       └───────────┬───────────┘
+                                   │
+                                   ▼
+                       ┌───────────────────────┐
+                       │   Health Engine       │
+                       └───────────┬───────────┘
+                                   │
+                  ┌────────────────┴────────────────┐
+                  │                                 │
+                  ▼                                 ▼
+        ┌───────────────────┐             ┌───────────────────┐
+        │ Anomaly Detection │             │ Root-Cause Engine │
+        │ (Isolation Forest)│             │ (Evidence-Based)  │
+        └─────────┬─────────┘             └─────────┬─────────┘
+                  │                                 │
+                  └────────────────┬────────────────┘
+                                   ▼
+                       ┌───────────────────────┐
+                       │ Cause-Aware Optimizer │
+                       └───────────┬───────────┘
+                                   │
+            ┌──────────────────────┼──────────────────────┐
+            ▼                      ▼                      ▼
+     ┌──────────────┐       ┌──────────────┐       ┌──────────────┐
+     │ Trend Engine │       │  Breakpoint  │       │  Recovery    │
+     │ & Prediction │       │    Search    │       │  Simulation  │
+     └──────┬───────┘       └──────┬───────┘       └──────┬───────┘
+            │                      │                      │
+            └──────────────────────┼──────────────────────┘
+                                   ▼
+                       ┌───────────────────────┐
+                       │ Controlled AI Agent   │
+                       └───────────┬───────────┘
+                                   │
+                                   ▼
+                       ┌───────────────────────┐
+                       │ AI Explanation Layer  │
+                       │ (Ollama / Fallback)   │
+                       └───────────┬───────────┘
+                                   │
+                                   ▼
+                       ┌───────────────────────┐
+                       │    Streamlit UI       │
+                       └───────────────────────┘
 ```
 
 ---
@@ -261,56 +128,44 @@ The goal is to demonstrate a complete **detection → diagnosis → decision →
 
 ```text
 Wireless-Autopilot/
-│
 ├── app/
-│   ├── ai/
-│   ├── analysis/
-│   ├── data/
-│   ├── models/
-│   ├── ui/
-│   ├── autopilot.py
-│   └── demo.py
-│
+│   ├── ai/                    # AI providers, agent, tools, explanations
+│   ├── analysis/             # Deterministic engineering engines
+│   ├── data/                 # Telemetry generator, timeline, chaos lab
+│   ├── models/               # Isolation Forest anomaly model
+│   ├── ui/                   # Streamlit dashboard (dashboard.py)
+│   ├── autopilot.py          # Main orchestration pipeline
+│   └── demo.py               # Recruiter demonstration workflow
 ├── data/
-│   └── wifi_telemetry.csv
-│
-├── tests/
-│   ├── test_all.py
-│   ├── test_agent.py
-│   ├── test_full_agent.py
-│   ├── test_recovery.py
-│   ├── test_chaos.py
-│   ├── test_predictive.py
-│   ├── test_breakpoint.py
-│   └── ...
-│
+│   └── wifi_telemetry.csv    # Synthetic telemetry dataset
+├── models/
+│   └── isolation_forest.joblib  # Trained ML model
+├── tests/                    # 13 test modules + test_all.py
+├── docs/                     # Project audit, test reports, interview prep
+├── .streamlit/               # Streamlit configuration
 ├── .gitignore
 ├── requirements.txt
-└── README.md
+├── ARCHITECTURE.md           # Detailed system architecture
+└── README.md                 # This file
 ```
 
 ---
 
 ## 🛠️ Technology Stack
 
-**Language:** Python
-
-**Data & Scientific Computing:** Pandas, NumPy
-
-**Machine Learning:** Scikit-learn, Isolation Forest
-
-**AI:** Lightweight local Qwen model, Ollama, controlled AI agent
-
-**Application:** Streamlit
-
-**Development:** VS Code, Git, GitHub
+* **Language:** Python
+* **Data Science:** Pandas, NumPy
+* **Machine Learning:** Scikit-learn (Isolation Forest), Joblib
+* **AI / NLP:** Ollama (local Qwen model) with deterministic fallback provider
+* **Application Framework:** Streamlit
+* **Development & Version Control:** Git, GitHub
 
 ---
 
 ## ⚙️ Installation
 
 ```powershell
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/johntobby/Wireless-Autopilot.git
 cd Wireless-Autopilot
 
 python -m venv .venv
@@ -319,175 +174,77 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## ▶️ Run
+---
 
-From the project root:
+## ▶️ Running the Dashboard
 
 ```powershell
-python -m streamlit run app/ui/dashboard.py
+streamlit run app/ui/dashboard.py
 ```
 
-Open:
-
+Open your browser at:
 ```text
 http://localhost:8501
 ```
 
 ---
 
-## 🧪 Testing
-
-Run the complete regression suite:
+## 🧪 Running Tests
 
 ```powershell
 python -m tests.test_all
 ```
 
-Expected:
-
-```text
-======================================================================
-ALL WIRELESS AUTOPILOT TESTS PASSED
-======================================================================
-```
-
-Individual components can also be tested:
-
+Individual component tests:
 ```powershell
+python -m tests.test_health
+python -m tests.test_anomaly
+python -m tests.test_root_cause
+python -m tests.test_optimizer
+python -m tests.test_autopilot
+python -m tests.test_timeline
+python -m tests.test_predictive
+python -m tests.test_chaos
+python -m tests.test_breakpoint
+python -m tests.test_recovery
 python -m tests.test_agent
 python -m tests.test_full_agent
-python -m tests.test_recovery
-python -m tests.test_chaos
-python -m tests.test_predictive
-python -m tests.test_breakpoint
 ```
+
+---
+
+## 🎬 Recruiter Demo Workflow
+
+1. Open the dashboard (`streamlit run app/ui/dashboard.py`).
+2. Use the **Wireless Chaos Lab** in the sidebar to inject `AP OVERLOAD` or `MIXED FAILURE`.
+3. Click **🎬 FULL RECRUITER DEMO** or **🧠 FULL AI ANALYSIS**.
+4. Review the executive summary, primary root cause, telemetry evidence, cause-aware remediation, failure threshold breakpoint, and recovery simulation.
+5. Click **📝 Generate Engineering Explanation** to see the structured AI engineering report.
 
 ---
 
 ## 🔐 Security
 
-Never commit API keys or local secrets.
-
-Recommended `.gitignore` entries:
-
-```text
-.env
-.venv/
-__pycache__/
-*.pyc
-```
+* Never commit `.env` or API credentials.
+* `.gitignore` protects local credentials, virtual environments, and caches.
 
 ---
 
-## ⚠️ Limitations
+## ⚠️ Engineering Limitations
 
-This is currently a **software simulation prototype**.
-
-It does not directly measure:
-
-* Real RF propagation
-* Physical interference
-* Antenna behavior
-* Packet captures
-* AP controller state
-* Real client roaming behavior
-* Spectrum activity
-
-All failure scenarios, optimization results, and recovery predictions are modeled outcomes.
-
-Real deployment decisions require validation using appropriate wireless hardware, RF measurements, controlled test environments, and production telemetry.
+* **Simulation Prototype:** All telemetry, predictions, optimization recommendations, failure thresholds, and recovery outcomes are generated by software models.
+* **No Direct Hardware Control:** The system does not directly interface with physical access points, radio controllers, or real RF spectrum analyzers.
+* **Production Requirements:** Real-world deployment requires integration with AP controller APIs (e.g., Cisco Catalyst/Meraki, Aruba), SNMP streaming telemetry, packet captures, and RF test chambers.
 
 ---
 
-## 🔭 Future Integration
+## 🎓 Author
 
-The analysis architecture could eventually consume real wireless telemetry from sources such as:
-
-```text
-AP / Controller APIs
-        ↓
-SNMP / REST / Streaming Telemetry
-        ↓
-Packet Capture / RF Measurements
-        ↓
-Wireless Test Platforms
-        ↓
-Wireless Autopilot
-```
+**Tobby**  
+Wireless Systems Engineering & AI/ML Development
 
 ---
 
-## 🎓 Engineering Concepts Demonstrated
+## 📜 License
 
-* Wireless telemetry analysis
-* RSSI and SNR interpretation
-* Channel utilization
-* Client density
-* Retransmissions
-* Packet loss
-* Latency and throughput analysis
-* Anomaly detection
-* Root-cause reasoning
-* Cause-aware optimization
-* Time-series trend analysis
-* Failure threshold discovery
-* What-if simulation
-* Recovery validation
-* AI-assisted engineering workflows
-* Software-based wireless testing
-
----
-
-## 💡 Why Wireless Autopilot?
-
-A conventional monitoring system might only show:
-
-```text
-Latency
-Throughput
-Utilization
-Clients
-```
-
-Wireless Autopilot goes further:
-
-```text
-Measure
-  ↓
-Detect
-  ↓
-Explain
-  ↓
-Predict
-  ↓
-Recommend
-  ↓
-Simulate
-  ↓
-Validate
-```
-
-The objective is to demonstrate an **engineering decision-support platform for wireless systems**, not just a telemetry dashboard.
-
----
-
-## 👤 Author
-
-**Tobby**
-
-Wireless Systems Engineering / AI & Automation Project
-
----
-
-## 📜 Disclaimer
-
-This project is intended for educational, experimental, and portfolio demonstration purposes.
-
-Simulated telemetry and modeled results must not be represented as measurements from real wireless hardware.
-
-```
-
-This version keeps the strongest technical claims from your actual README—especially the separation between deterministic analysis and the local LLM explanation layer. :contentReference[oaicite:0]{index=0}
-
-Once you replace it, the next step should be **`ARCHITECTURE.md`**, followed by GitHub screenshots and your Candela resume/interview package.
-```
+Educational and portfolio demonstration use.

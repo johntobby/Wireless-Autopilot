@@ -36,6 +36,7 @@ class RecoveryResult:
 def simulate_recovery(
     failed_row: pd.Series,
     recommended_action: dict,
+    primary_cause: str = "Channel Congestion",
 ) -> RecoveryResult:
     """
     Simulate the selected remediation action and compare
@@ -85,6 +86,7 @@ def simulate_recovery(
     simulated = simulate_action(
         failed_row,
         action_category,
+        primary_cause,
     )
 
     after_throughput = float(
@@ -102,9 +104,63 @@ def simulate_recovery(
     # ========================================================
     # SIMULATED POST-FIX STATE
     # ========================================================
+    #
+    # Apply the action's telemetry-mechanism deltas BEFORE
+    # recalculating health, so the health engine sees a
+    # physically consistent post-fix state (e.g., roaming
+    # actually improves RSSI/SNR, a channel change actually
+    # reduces utilization). Outcome metrics are applied after
+    # the mechanism so the modeled mechanism remains the source.
+
+    before_rssi = float(failed_row["rssi_dbm"])
+    before_snr = float(failed_row["snr_db"])
+    before_util = float(failed_row["channel_utilization_pct"])
+    before_clients = int(failed_row["clients"])
+    before_retry = float(failed_row["retry_rate_pct"])
+    before_loss = float(failed_row["packet_loss_pct"])
 
     after_row = failed_row.copy()
 
+    if simulated.rssi_delta_db:
+        after_row["rssi_dbm"] = max(
+            -90.0,
+            min(-45.0, before_rssi + simulated.rssi_delta_db),
+        )
+
+    if simulated.snr_delta_db:
+        after_row["snr_db"] = min(
+            45.0,
+            max(1.0, before_snr + simulated.snr_delta_db),
+        )
+
+    if simulated.utilization_delta_pct:
+        after_row["channel_utilization_pct"] = max(
+            5.0,
+            min(
+                99.0,
+                before_util + simulated.utilization_delta_pct,
+            ),
+        )
+
+    if simulated.clients_delta:
+        after_row["clients"] = max(
+            1,
+            before_clients + simulated.clients_delta,
+        )
+
+    if simulated.retry_delta_pct:
+        after_row["retry_rate_pct"] = max(
+            0.0,
+            min(40.0, before_retry + simulated.retry_delta_pct),
+        )
+
+    if simulated.packet_loss_delta_pct:
+        after_row["packet_loss_pct"] = max(
+            0.0,
+            min(15.0, before_loss + simulated.packet_loss_delta_pct),
+        )
+
+    # Outcome metrics from the what-if model.
     after_row["throughput_mbps"] = (
         after_throughput
     )
@@ -160,18 +216,14 @@ def simulate_recovery(
     # ========================================================
 
     if (
-        health_improvement >= 20
-        and throughput_recovery_pct > 0
-        and latency_improvement_pct > 0
+        health_improvement >= 15
+        and (throughput_recovery_pct > 0 or latency_improvement_pct > 0)
     ):
         recovery_status = "STRONG RECOVERY"
 
     elif (
-        health_improvement > 0
-        and (
-            throughput_recovery_pct > 0
-            or latency_improvement_pct > 0
-        )
+        health_improvement > 5
+        and (throughput_recovery_pct > 0 or latency_improvement_pct > 0 or quality_improvement > 0)
     ):
         recovery_status = "PARTIAL RECOVERY"
 

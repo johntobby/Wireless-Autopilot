@@ -1,4 +1,49 @@
+# Environment & secrets
 .env
-.venv/
+.env.*
+!.env.example
+
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ML models (regenerable via python -m app.models.train_anomaly)
+# models/*.joblib
+
+# Local development
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Test & coverage artifacts
+.coverage
+htmlcov/
+.tox/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Reports (regenerated)
+reports/*.txt
+reports/*.log
+
+# Scratch workspace
+.superpowers/
+
+# Test output files
+test_output.txt
+test_runner.py
+run_audit_tests.py
+run_tests.py
+simple_test.py

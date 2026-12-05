@@ -9,6 +9,7 @@ from app.analysis.root_cause import analyze_root_cause
 from app.autopilot import run_autopilot
 from app.data.chaos import apply_chaos_scenario
 from app.data.timeline import build_timeline
+from app.analysis.health import calculate_health
 
 
 def main() -> None:
@@ -58,6 +59,21 @@ def main() -> None:
     )
 
     assert len(timeline) > 1
+
+    # Verify timeline has expected columns for degradation analysis
+    expected_timeline_cols = [
+        "step", "clients", "rssi_dbm", "snr_db",
+        "channel_utilization_pct", "retry_rate_pct",
+        "packet_loss_pct", "throughput_mbps", "latency_ms", "mcs"
+    ]
+    for col in expected_timeline_cols:
+        assert col in timeline.columns, f"Missing timeline column: {col}"
+
+    # Verify degradation progression
+    assert timeline["channel_utilization_pct"].iloc[-1] > timeline["channel_utilization_pct"].iloc[0]
+    assert timeline["retry_rate_pct"].iloc[-1] > timeline["retry_rate_pct"].iloc[0]
+    assert timeline["throughput_mbps"].iloc[-1] < timeline["throughput_mbps"].iloc[0]
+    assert timeline["latency_ms"].iloc[-1] > timeline["latency_ms"].iloc[0]
 
     # --------------------------------------------------------
     # PREDICTION

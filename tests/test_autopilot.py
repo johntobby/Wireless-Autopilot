@@ -61,7 +61,8 @@ def main() -> None:
         result["candidate_actions"],
         start=1,
     ):
-        print(f"{index}. {action['action']}")
+        action_str = action['action'].replace('→', '->')
+        print(f"{index}. {action_str}")
         print(
             f"   Throughput : "
             f"{action['predicted_throughput']:.2f} Mbps"
@@ -108,7 +109,9 @@ def main() -> None:
 
     prompt = build_engineer_prompt(result)
 
-    print(prompt)
+    # Replace unicode arrows for Windows console compatibility
+    prompt_safe = prompt.replace('→', '->')
+    print(prompt_safe)
 
     print("\n" + "=" * 60)
 

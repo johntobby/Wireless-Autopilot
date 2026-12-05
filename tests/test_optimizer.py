@@ -69,8 +69,9 @@ def main() -> None:
         start=1,
     ):
 
+        action_str = result.action.replace('→', '->')
         print(
-            f"{index}. {result.action}"
+            f"{index}. {action_str}"
         )
 
         print(

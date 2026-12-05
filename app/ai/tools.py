@@ -103,6 +103,10 @@ def simulate_recommended_fix(
         "recommended_action"
     ]
 
+    # Extract primary cause for cause-aware recovery simulation
+    root_causes = diagnosis.get("root_causes", [])
+    primary_cause = root_causes[0]["name"] if root_causes else "Channel Congestion"
+
     if recommended is None:
         return {
             "status": "NO_ACTION",
@@ -112,6 +116,7 @@ def simulate_recommended_fix(
     recovery = simulate_recovery(
         row,
         recommended,
+        primary_cause,
     )
 
     return {

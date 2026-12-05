@@ -21,6 +21,7 @@ import pandas as pd
 import streamlit as st
 
 from app.ai.agent import WirelessAgent
+from app.ai.engineer import AIEngineer, PredictiveEngineer
 from app.analysis.breakpoint import find_breakpoint
 from app.analysis.predictive import analyze_trajectory
 from app.analysis.recovery import simulate_recovery
@@ -40,6 +41,114 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# ============================================================
+# CUSTOM STYLING
+# ============================================================
+
+st.markdown("""
+<style>
+    /* Professional color scheme */
+    :root {
+        --primary: #1e3a5f;
+        --secondary: #2d6a9e;
+        --accent: #00b4d8;
+        --success: #28a745;
+        --warning: #ffc107;
+        --danger: #dc3545;
+        --light: #f8f9fa;
+        --dark: #212529;
+    }
+
+    /* Header styling */
+    .main-header {
+        background: linear-gradient(90deg, var(--primary) 0%, var(--secondary) 100%);
+        padding: 1.5rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+        color: white;
+    }
+
+    /* Metric cards */
+    [data-testid="metric-container"] {
+        background: white;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 1rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    [data-testid="metric-container"]:hover {
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        border-color: var(--accent);
+        transition: all 0.2s ease;
+    }
+
+    /* Status indicators */
+    .status-healthy { color: var(--success); font-weight: 600; }
+    .status-degraded { color: var(--warning); font-weight: 600; }
+    .status-critical { color: var(--danger); font-weight: 600; }
+
+    /* Section headers */
+    h2 {
+        color: var(--primary);
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 0.5rem;
+        margin-top: 2rem;
+    }
+
+    h3 {
+        color: var(--secondary);
+        margin-top: 1.5rem;
+    }
+
+    /* Expander styling */
+    .streamlit-expanderHeader {
+        background: var(--light);
+        border-radius: 4px;
+        font-weight: 500;
+    }
+
+    /* Button styling */
+    .stButton > button {
+        border-radius: 6px;
+        font-weight: 500;
+        transition: all 0.2s ease;
+    }
+
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(90deg, var(--primary) 0%, var(--secondary) 100%);
+        border: none;
+    }
+
+    .stButton > button[kind="primary"]:hover {
+        box-shadow: 0 4px 12px rgba(30, 58, 95, 0.4);
+    }
+
+    /* Sidebar */
+    .css-1d391kg {
+        background: var(--light);
+    }
+
+    /* Alert/Info boxes */
+    .stAlert {
+        border-radius: 8px;
+        border: none;
+    }
+
+    /* Caption styling */
+    .stCaption {
+        color: #6c757d;
+        font-size: 0.85rem;
+    }
+
+    /* Divider */
+    hr {
+        border-color: #e0e0e0;
+        margin: 2rem 0;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 
 # ============================================================
@@ -637,6 +746,21 @@ if full_agent_result is not None:
         "and explanation."
     )
 
+    # Add AI Engineer explanation
+    if st.button("📝 Generate Engineering Explanation", key="gen_explanation_full"):
+        with st.spinner("Generating engineering explanation..."):
+            try:
+                engineer = AIEngineer()
+                explanation = engineer.diagnose(full_agent_result["diagnosis"])
+                st.session_state["full_explanation"] = explanation
+            except Exception as exc:
+                st.error(f"Explanation failed: {exc}")
+
+    if "full_explanation" in st.session_state:
+        st.divider()
+        st.subheader("📋 Engineering Explanation")
+        st.markdown(st.session_state["full_explanation"])
+
 
 # ============================================================
 # STANDARD AUTOPILOT RESULT
@@ -882,6 +1006,21 @@ if result is not None:
         "Wireless Autopilot engine."
     )
 
+    # AI Engineer explanation for standard autopilot
+    if st.button("📝 Generate Engineering Explanation", key="gen_explanation_std"):
+        with st.spinner("Generating engineering explanation..."):
+            try:
+                engineer = AIEngineer()
+                explanation = engineer.diagnose(result)
+                st.session_state["std_explanation"] = explanation
+            except Exception as exc:
+                st.error(f"Explanation failed: {exc}")
+
+    if "std_explanation" in st.session_state:
+        st.divider()
+        st.subheader("📋 Engineering Explanation")
+        st.markdown(st.session_state["std_explanation"])
+
 
 # ============================================================
 # RECOVERY VALIDATION
@@ -1085,6 +1224,22 @@ else:
     st.error(
         "🔴 Failure risk is high in the simulation."
     )
+
+
+# Predictive AI explanation
+if st.button("📝 Generate Predictive Explanation", key="gen_explanation_pred"):
+    with st.spinner("Generating predictive explanation..."):
+        try:
+            pred_engineer = PredictiveEngineer()
+            pred_explanation = pred_engineer.explain(predictive_result)
+            st.session_state["pred_explanation"] = pred_explanation
+        except Exception as exc:
+            st.error(f"Predictive explanation failed: {exc}")
+
+if "pred_explanation" in st.session_state:
+    st.divider()
+    st.subheader("📋 Predictive Analysis Explanation")
+    st.markdown(st.session_state["pred_explanation"])
 
 
 # ============================================================

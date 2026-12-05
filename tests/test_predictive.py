@@ -29,7 +29,7 @@ def main() -> None:
 
         print(
             f"{metric}: "
-            f"{values['start']} → "
+            f"{values['start']} -> "
             f"{values['end']} "
             f"({values['direction']})"
         )

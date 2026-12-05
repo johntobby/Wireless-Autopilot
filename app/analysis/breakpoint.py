@@ -94,7 +94,6 @@ def is_critical(
 
     return (
         health.status == "CRITICAL"
-        or health.overall_score < 40
         or row["channel_utilization_pct"] >= 90
         or row["retry_rate_pct"] >= 12
         or row["latency_ms"] >= 45
