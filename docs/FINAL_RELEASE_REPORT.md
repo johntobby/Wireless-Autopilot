@@ -3,7 +3,7 @@
 **Date:** 2026-12-05
 **Version:** 1.1.0
 **Branch:** main
-**Commit:** 7f81214
+**Commit:** 5bf98cd
 **Repository:** https://github.com/johntobby/Wireless-Autopilot
 
 ---
@@ -24,11 +24,11 @@ Wireless Autopilot v1.1.0 completes the 12-phase autonomous engineering mission.
 | BSSID | ✅ FE:BF:77:54:A4:22 |
 | Signal quality | ✅ Dynamic (60-89%) |
 | Channel | ✅ 11/157 |
-| RSSI | ✅ -61 dBm (valid negative) |
+| RSSI | ✅ -58 dBm (valid negative) |
 | PHY type | ✅ Driver-dependent (802.11be/n) |
 | RX/TX link rates | ✅ Dynamic (Kbits/sec → Mbps) |
-| Gateway probe | ✅ ~3ms, 0% loss |
-| External probe | ✅ ~49ms, 25% loss |
+| Gateway probe | ✅ ~3-4ms, 0% loss |
+| External probe | ✅ ~49-175ms, 0-25% loss |
 
 **SDK Compliance:** Structures match Windows SDK (wlanapi.h) exactly. No `_pack_=1`. Correct opcodes (RSSI=0x10000102, Statistics=0x10000101). Embedded `WLAN_ASSOCIATION_ATTRIBUTES` with BSSID, PHY, link rates in Kbits/sec.
 
@@ -108,8 +108,10 @@ Wireless Autopilot v1.1.0 completes the 12-phase autonomous engineering mission.
 | Router Integration | 16 tests | ✅ PASS |
 | Live Telemetry (hardware) | 1 session | ✅ VERIFIED |
 | Security Audit | 8 checks | ✅ PASS |
+| Recovery Mechanism | 3 tests | ✅ PASS |
+| All Pytest Tests | 16 tests | ✅ PASS |
 
-**Total: 31 tests PASS, 0 FAIL**
+**Total: 31+ tests PASS, 0 FAIL**
 
 ---
 
@@ -160,7 +162,7 @@ All screenshots captured via Playwright browser automation, stored in `evidence/
 ### GitHub
 - **Remote:** https://github.com/johntobby/Wireless-Autopilot
 - **Branch:** main (up to date)
-- **Commit:** 7f81214 (docs: Update progress to complete all 12 phases)
+- **Commit:** 5bf98cd (docs: Final release report, JioFiber capability report, updated progress, evidence manifest)
 - **No force-push:** Normal push only
 
 ### Streamlit Community Cloud
