@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m tests.test_all)",
+      "Bash(python -m tests.test_health)",
+      "Bash(python -m tests.test_anomaly)",
+      "Bash(python -m tests.test_root_cause)",
+      "Bash(python -m tests.test_optimizer)",
+      "Bash(python -m tests.test_chaos)",
+      "Bash(python -m tests.test_predictive)",
+      "Bash(python -m tests.test_breakpoint)",
+      "Bash(python -m tests.test_recovery)",
+      "Bash(python -m tests.test_agent)",
+      "Bash(python -m tests.test_full_agent)",
+      "Bash(timeout 10 streamlit run app/ui/dashboard.py --server.headless=true --server.port=8501)",
+      "Bash(timeout 15 python -m streamlit run app/ui/dashboard.py --server.headless=true --server.port=8501)",
+      "Bash(python -m tests.test_autopilot)",
+      "Bash(git push *)",
+      "Bash(git ls-remote *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" https://github.com/johntobby/Wireless-Autopilot)",
+      "Bash(python -c \"import sys; print\\(f'Local Python: {sys.version.split\\(\\)[0]}'\\)\")",
+      "Bash(python -c \"print\\('hello'\\)\")",
+      "Bash(python test_live_collector.py)",
+      "Bash(timeout 15 python -m streamlit run app/ui/dashboard.py --server.headless=true --server.port=8502)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git pull *)",
+      "Bash(python debug_raw.py)",
+      "PowerShell(netsh wlan show interfaces)",
+      "PowerShell(cd C:\\\\Users\\\\user\\\\OneDrive\\\\Desktop\\\\Wireless-Autopilot; $env:PYTHONPATH = \".\"; python tests/test_all.py)",
+      "PowerShell(cd C:\\\\Users\\\\user\\\\OneDrive\\\\Desktop\\\\Wireless-Autopilot; $env:PYTHONPATH = \".\"; python -m pytest tests/test_health.py tests/test_anomaly.py tests/test_root_cause.py tests/test_optimizer.py tests/test_autopilot.py tests/test_timeline.py tests/test_predictive.py tests/test_chaos.py tests/test_breakpoint.py tests/test_recovery.py tests/test_agent.py tests/test_full_agent.py tests/test_recovery_mechanism.py tests/test_trend.py -v --tb=short)",
+      "PowerShell(cd C:\\\\Users\\\\user\\\\OneDrive\\\\Desktop\\\\Wireless-Autopilot; $env:PYTHONPATH = \".\"; python tests/test_health.py; python tests/test_anomaly.py; python tests/test_root_cause.py; python tests/test_optimizer.py; python tests/test_autopilot.py; python tests/test_timeline.py; python tests/test_predictive.py; python tests/test_chaos.py; python tests/test_breakpoint.py; python tests/test_recovery.py; python tests/test_agent.py; python tests/test_full_agent.py; python tests/test_recovery_mechanism.py; python tests/test_trend.py)",
+      "PowerShell(cd C:\\\\Users\\\\user\\\\OneDrive\\\\Desktop\\\\Wireless-Autopilot; $env:PYTHONPATH = \".\"; python test_live_collector.py)",
+      "Read(//c/Program Files \\\\\\(x86\\\\\\)/Windows Kits/10/Include/**)",
+      "Bash(python tests/test_all.py)",
+      "Bash(PYTHONPATH=. python tests/test_all.py)",
+      "Bash(PYTHONPATH=. python test_live_collector.py)",
+      "Bash(netsh wlan *)",
+      "Bash(PYTHONPATH=. python -m pytest tests/test_router_integration.py -v --tb=short)",
+      "Bash(pkill -f streamlit)"
+    ]
+  }
+}

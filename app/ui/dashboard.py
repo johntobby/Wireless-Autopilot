@@ -29,6 +29,7 @@ from app.autopilot import run_autopilot
 from app.data.chaos import apply_chaos_scenario
 from app.data.timeline import build_timeline
 from app.demo import run_demo
+from app.integrations.routers import discover_router, JioFiberAdapter
 from app.telemetry.adapter import create_live_adapter
 from app.telemetry.models import CollectionStatus
 
@@ -216,6 +217,27 @@ if "live_adapter" not in st.session_state:
 
 live_adapter = st.session_state.live_adapter
 
+# ============================================================
+# ROUTER ADAPTER (initialized once)
+# ============================================================
+
+if "router_adapter" not in st.session_state:
+    st.session_state.router_adapter = None
+    st.session_state.router_monitoring = False
+    st.session_state.router_info = None
+    st.session_state.router_devices = []
+    st.session_state.router_radios = []
+    st.session_state.router_last_test = None
+
+# Auto-discover router
+if st.session_state.router_adapter is None:
+    try:
+        discovered = discover_router()
+        if discovered:
+            st.session_state.router_adapter = discovered
+    except Exception:
+        pass
+
 
 # ============================================================
 # SIDEBAR
@@ -294,6 +316,60 @@ else:
                     st.session_state.live_history = st.session_state.live_history[-100:]
                 st.session_state.last_collection_time = time.time()
                 st.rerun()
+
+    # ============================================================
+    # ROUTER MONITORING CONTROLS (JioFiber)
+    # ============================================================
+
+    router_adapter = st.session_state.router_adapter
+    if router_adapter:
+        st.sidebar.divider()
+        st.sidebar.subheader("🌐 JioFiber Router Monitoring")
+
+        # Authentication
+        if not st.session_state.get("router_authenticated", False):
+            st.sidebar.write("**Authentication Required**")
+            router_user = st.sidebar.text_input("Username", value="admin", key="router_user")
+            router_pass = st.sidebar.text_input("Password", type="password", key="router_pass")
+
+            if st.sidebar.button("🔐 Authenticate", use_container_width=True):
+                router_adapter.username = router_user
+                router_adapter.password = router_pass
+                if router_adapter.authenticate():
+                    st.session_state.router_authenticated = True
+                    st.sidebar.success("Authenticated!")
+                    st.rerun()
+                else:
+                    st.sidebar.error("Authentication failed")
+        else:
+            col1, col2 = st.sidebar.columns(2)
+            with col1:
+                if st.button("🔄 Refresh", disabled=st.session_state.router_monitoring, use_container_width=True):
+                    with st.spinner("Collecting router data..."):
+                        st.session_state.router_info = router_adapter.get_router_info()
+                        st.session_state.router_devices = router_adapter.get_connected_devices()
+                        st.session_state.router_radios = router_adapter.get_radio_info()
+                        st.session_state.router_last_test = __import__("datetime").datetime.now()
+                    st.rerun()
+            with col2:
+                if st.button("🚪 Logout", use_container_width=True):
+                    st.session_state.router_authenticated = False
+                    st.session_state.router_info = None
+                    st.session_state.router_devices = []
+                    st.session_state.router_radios = []
+                    st.rerun()
+
+            # Auto-refresh
+            router_interval = st.sidebar.slider(
+                "Router Refresh (sec)",
+                min_value=10,
+                max_value=120,
+                value=30,
+                help="Interval between router data refreshes"
+            )
+
+            if st.session_state.router_last_test:
+                st.sidebar.caption(f"Last update: {st.session_state.router_last_test.strftime('%H:%M:%S')}")
 
     # For live mode, use the latest snapshot or create a placeholder
     if st.session_state.live_snapshot:
@@ -594,6 +670,89 @@ if mode == "LIVE WI-FI MONITORING" and st.session_state.live_snapshot:
             st.warning(warning)
 
     st.caption(f"Last update: {snapshot.timestamp.strftime('%H:%M:%S')} | Duration: {snapshot.collection_duration_ms:.0f}ms")
+
+
+# ============================================================
+# JIOFIBER ROUTER MONITORING
+# ============================================================
+
+router_adapter = st.session_state.router_adapter
+if router_adapter and st.session_state.get("router_authenticated", False):
+    st.divider()
+    st.header("🌐 JioFiber Router Monitoring (JIDU6601)")
+
+    # Router Identity
+    if st.session_state.router_info:
+        info = st.session_state.router_info
+
+        r1, r2, r3, r4 = st.columns(4)
+
+        with r1:
+            st.metric("Manufacturer", info.manufacturer or "Unknown")
+        with r2:
+            st.metric("Model", info.model or "Unknown")
+        with r3:
+            st.metric("Firmware", info.firmware_version or "Unknown")
+        with r4:
+            if info.uptime_seconds > 0:
+                days = info.uptime_seconds // 86400
+                hours = (info.uptime_seconds % 86400) // 3600
+                st.metric("Uptime", f"{days}d {hours}h")
+            else:
+                st.metric("Uptime", "Unknown")
+
+        if info.mac_address:
+            st.write(f"**MAC Address:** {info.mac_address}")
+        if info.raw_data:
+            with st.expander("Raw Router Data"):
+                st.json(info.raw_data)
+
+    # Connected Devices
+    if st.session_state.router_devices:
+        st.subheader("📱 Connected Devices")
+
+        device_data = []
+        for device in st.session_state.router_devices:
+            safe = device.to_safe_dict(redact_mac=True)
+            device_data.append(safe)
+
+        if device_data:
+            import pandas as pd
+            df = pd.DataFrame(device_data)
+            st.dataframe(df, use_container_width=True, hide_index=True)
+            st.caption(f"Total: {len(device_data)} devices | MAC addresses redacted for privacy")
+    else:
+        st.info("No connected device data available. Click 'Refresh' in sidebar.")
+
+    # Radio Information
+    if st.session_state.router_radios:
+        st.subheader("📶 Radio Status")
+
+        for radio in st.session_state.router_radios:
+            with st.expander(f"{radio.band} - Channel {radio.channel} ({'Enabled' if radio.enabled else 'Disabled'})", expanded=True):
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    st.write(f"**SSID:** {radio.ssid or 'Unknown'}")
+                    st.write(f"**BSSID:** {radio.bssid or 'Unknown'}")
+                    st.write(f"**Encryption:** {radio.encryption or 'Unknown'}")
+                    st.write(f"**Channel Width:** {radio.channel_width or 'Unknown'}")
+                    st.write(f"**TX Power:** {radio.tx_power} dBm")
+
+                with col2:
+                    st.write(f"**Connected Clients:** {radio.connected_clients}")
+                    st.write(f"**Channel Utilization:** {radio.channel_utilization:.1f}%")
+                    st.write(f"**RX Bytes:** {radio.rx_bytes:,}")
+                    st.write(f"**TX Bytes:** {radio.tx_bytes:,}")
+
+                with col3:
+                    st.write(f"**RX Errors:** {radio.rx_errors}")
+                    st.write(f"**TX Errors:** {radio.tx_errors}")
+                    if radio.raw_data:
+                        st.write(f"**Data Source:** {radio.data_source.value}")
+
+    if st.session_state.router_last_test:
+        st.caption(f"Router data last updated: {st.session_state.router_last_test.strftime('%H:%M:%S')}")
 
 
 # ============================================================
