@@ -10,7 +10,6 @@ from datetime import datetime
 from typing import Any, Optional
 
 from app.telemetry.models import TelemetrySnapshot, MetricSource
-from app.telemetry.windows_wifi import WindowsWifiCollector, create_collector
 
 
 # Mapping from live telemetry to simulation schema
@@ -80,13 +79,24 @@ class LiveTelemetryAdapter:
     """Adapter to integrate live Windows Wi-Fi telemetry with the diagnostic pipeline."""
 
     def __init__(self):
-        self._collector: Optional[WindowsWifiCollector] = None
+        self._collector: Optional[Any] = None
         self._last_snapshot = None
         self._monitoring = False
         self._collector_task = None
 
+    def _get_windows_collector_class(self):
+        """Lazy import of WindowsWifiCollector - only on Windows."""
+        import platform
+        if platform.system() != "Windows":
+            raise RuntimeError("WindowsWifiCollector is only available on Windows")
+        from app.telemetry.windows_wifi import WindowsWifiCollector
+        return WindowsWifiCollector
+
     def __enter__(self):
-        self._collector = WindowsWifiCollector()
+        if not self.is_windows():
+            raise RuntimeError("LiveTelemetryAdapter only works on Windows")
+        collector_class = self._get_windows_collector_class()
+        self._collector = collector_class()
         self._collector.__enter__()
         return self
 
@@ -104,7 +114,8 @@ class LiveTelemetryAdapter:
             return None
 
         if not self._collector:
-            self._collector = WindowsWifiCollector()
+            collector_class = self._get_windows_collector_class()
+            self._collector = collector_class()
             self._collector.__enter__()
 
         snapshot = self._collector.collect_snapshot(include_probes=include_probes)
@@ -139,8 +150,8 @@ class LiveTelemetryAdapter:
         return None
 
 
-def create_live_adapter() -> Optional[LiveTelemetryAdapter]:
-    """Factory to create adapter (returns None on non-Windows)."""
+def create_live_adapter():
+    """Factory to create adapter (returns None on non-Windows, raises on Windows without collector)."""
     import platform
     if platform.system() == "Windows":
         return LiveTelemetryAdapter()

@@ -3,7 +3,7 @@
 **Date:** 2026-12-05
 **Version:** 1.1.0
 **Branch:** main
-**Commit:** 5bf98cd
+**Commit:** c8f158b
 **Repository:** https://github.com/johntobby/Wireless-Autopilot
 
 ---
@@ -162,7 +162,7 @@ All screenshots captured via Playwright browser automation, stored in `evidence/
 ### GitHub
 - **Remote:** https://github.com/johntobby/Wireless-Autopilot
 - **Branch:** main (up to date)
-- **Commit:** 5bf98cd (docs: Final release report, JioFiber capability report, updated progress, evidence manifest)
+- **Commit:** c8f158b (docs: Final release report update with complete verification)
 - **No force-push:** Normal push only
 
 ### Streamlit Community Cloud
@@ -170,6 +170,7 @@ All screenshots captured via Playwright browser automation, stored in `evidence/
 - **Dependencies:** Python 3.12 compatible (numpy 2.x, pandas 3.x)
 - **Cloud Behavior:** Simulation works, live modes disabled (no Windows WLAN API)
 - **Router Credentials:** Not stored in repo
+- **Deployment Status:** Pending user authorization via Streamlit Community Cloud (GitHub integration requires user login)
 
 ---
 

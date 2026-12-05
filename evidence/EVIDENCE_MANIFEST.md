@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05
 **Release:** v1.1.0
-**Commit:** 7f81214
+**Commit:** c8f158b
 
 ---
 
@@ -155,9 +155,9 @@
 - **Mode:** CLOUD (Streamlit Community Cloud)
 - **Data Source:** Streamlit Cloud deployment
 - **What it proves:** Public deployment accessible, simulation mode works, live modes disabled in cloud
-- **Capture Time:** —
+- **Capture Time:** — (deployment pending user authorization via Streamlit Community Cloud)
 - **Privacy Redaction:** N/A
-- **File Verification:** ⏳ Pending Streamlit Cloud deployment access
+- **File Verification:** ⏳ Deployment pending user authorization via Streamlit Community Cloud (GitHub integration requires user login)
 
 ---
 

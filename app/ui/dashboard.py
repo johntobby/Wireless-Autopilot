@@ -246,12 +246,22 @@ if st.session_state.router_adapter is None:
 st.sidebar.title("📡 Wireless Autopilot")
 st.sidebar.caption("Engineering Control Panel")
 
-# Operating mode selection
+# Operating mode selection - detect platform
+import platform
+is_windows = platform.system() == "Windows"
+
+if is_windows:
+    mode_options = ["SIMULATION", "LIVE WI-FI MONITORING"]
+    mode_help = "SIMULATION uses generated telemetry. LIVE reads actual Windows Wi-Fi interface."
+else:
+    mode_options = ["SIMULATION"]
+    mode_help = "LIVE Wi-Fi monitoring requires the local Windows application. Only SIMULATION mode is available on this platform."
+
 mode = st.sidebar.radio(
     "Operating Mode",
-    ["SIMULATION", "LIVE WI-FI MONITORING"],
+    mode_options,
     index=0,
-    help="SIMULATION uses generated telemetry. LIVE reads actual Windows Wi-Fi interface."
+    help=mode_help
 )
 
 if mode == "SIMULATION":
@@ -264,7 +274,7 @@ if mode == "SIMULATION":
 
     selected_row = telemetry.iloc[scenario_index].copy()
 else:
-    # Live mode
+    # Live mode (only on Windows)
     selected_row = None
     if live_adapter:
         # Live monitoring controls
@@ -316,6 +326,9 @@ else:
                     st.session_state.live_history = st.session_state.live_history[-100:]
                 st.session_state.last_collection_time = time.time()
                 st.rerun()
+    else:
+        # Non-Windows platform - live monitoring not available
+        st.sidebar.info("Live Wi-Fi monitoring requires the local Windows application.")
 
     # ============================================================
     # ROUTER MONITORING CONTROLS (JioFiber)

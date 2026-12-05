@@ -1,0 +1,24 @@
+
+        <html><body style="font-family: monospace; padding: 20px; background: #1e1e1e; color: #d4d4d4;">
+        <h2 style="color: #4ec9b0;">Test Results</h2>
+        <pre></pre>
+        <pre style="color: #f44747;">Error while loading plugin "pytest11".
+..\..\..\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\anyio\pytest_plugin.py:276: in <module>
+    @pytest.fixture(scope="module", params=get_available_backends())
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\anyio\_core\_eventloop.py:153: in get_available_backends
+    get_async_backend(backend_name)
+..\..\..\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\anyio\_core\_eventloop.py:206: in get_async_backend
+    module = import_module(f"anyio._backends._{asynclib_name}")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\anyio\_backends\_asyncio.py:4: in <module>
+    import asyncio
+..\..\..\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\__init__.py:45: in <module>
+    from .windows_events import *
+..\..\..\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\windows_events.py:8: in <module>
+    import _overlapped
+E   OSError: [WinError 10106] The requested service provider could not be loaded or initialized
+</pre>
+        <h3>Return code: 3</h3>
+        </body></html>
+        

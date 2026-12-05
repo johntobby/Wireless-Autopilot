@@ -37,7 +37,16 @@
       "Bash(PYTHONPATH=. python test_live_collector.py)",
       "Bash(netsh wlan *)",
       "Bash(PYTHONPATH=. python -m pytest tests/test_router_integration.py -v --tb=short)",
-      "Bash(pkill -f streamlit)"
+      "Bash(pkill -f streamlit)",
+      "Bash(PYTHONPATH=. python -m pytest tests/test_router_integration.py -q)",
+      "Bash(netstat -ano)",
+      "Bash(findstr 8501)",
+      "Bash(pip install *)",
+      "Bash(playwright install *)",
+      "Bash(python -m pip install playwright -q)",
+      "Bash(python -m playwright install chromium)",
+      "Bash(PYTHONPATH=. python -m pytest tests/ -q --tb=line)",
+      "Bash(PYTHONPATH=. python -m tests.test_recovery_mechanism)"
     ]
   }
 }
